@@ -226,7 +226,9 @@
                             Margin="8,0,0,0"
                             VerticalAlignment="Center" />
                       <ContentPresenter Content="{Binding SelectionBoxItem, RelativeSource={RelativeSource AncestorType=ComboBox}}"
-                                        VerticalAlignment="Center" />
+                                        ContentTemplate="{Binding SelectionBoxItemTemplate, RelativeSource={RelativeSource AncestorType=ComboBox}}"
+                                        VerticalAlignment="Center"
+                                        RecognizesAccessKey="False" />
                     </DockPanel>
                   </Border>
                 </ControlTemplate>

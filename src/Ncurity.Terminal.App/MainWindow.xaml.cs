@@ -473,7 +473,8 @@ public partial class MainWindow : Window
                     folder.Children.Add(new SessionTreeNode
                     {
                         Title = session.Name,
-                        Session = session
+                        Session = session,
+                        IsLive = _liveSessions.Any(live => live.Profile.Id == session.Id)
                     });
                 }
                 return folder;
@@ -950,6 +951,7 @@ public partial class MainWindow : Window
         SftpButton.IsEnabled = _activeSession?.SupportsSftp == true;
         SftpMenuItem.IsEnabled = _activeSession?.SupportsSftp == true;
         ConnectButton.IsEnabled = true;
+        ReloadSessions(_selectedSession?.Id ?? _activeSession?.Profile.Id);
     }
 
     private async void SessionTab_Click(object sender, RoutedEventArgs e)
@@ -1250,28 +1252,24 @@ public partial class MainWindow : Window
         {
             await Dispatcher.InvokeAsync(async () =>
             {
-                var json = await TerminalView.CoreWebView2.ExecuteScriptAsync("window.ncuritySnapshot()");
-                var text = JsonSerializer.Deserialize<string>(json) ?? "";
-                var spans = _highlightEngine.HighlightVisible(text);
+                var json = await TerminalView.CoreWebView2.ExecuteScriptAsync("window.ncurityBufferLines()");
+                var lines = JsonSerializer.Deserialize<string[]>(json) ?? [];
                 var mapped = new List<object>();
-                var line = 0;
-                var col = 0;
-                var index = 0;
-                foreach (var span in spans)
+                var evidence = new List<string>();
+                for (var line = 0; line < lines.Length; line++)
                 {
-                    while (index < span.Start && index < text.Length)
+                    var spans = _highlightEngine.HighlightVisible(lines[line] ?? "");
+                    foreach (var span in spans)
                     {
-                        if (text[index] == '\n') { line++; col = 0; }
-                        else col++;
-                        index++;
+                        mapped.Add(new { line, start = span.Start, length = span.Length, color = span.ColorHex });
+                        evidence.Add(span.Keyword + " " + span.ColorHex);
                     }
-                    mapped.Add(new { line, start = col, length = span.Length, color = span.ColorHex });
                 }
                 var payload = JsonSerializer.Serialize(mapped);
                 var countJson = await TerminalView.CoreWebView2.ExecuteScriptAsync($"window.ncurityApplyHighlights({payload})");
-                WriteEvidence("highlight-spans.txt", spans.Count + Environment.NewLine + string.Join(Environment.NewLine, spans.Select(s => s.Keyword + " " + s.ColorHex)));
+                WriteEvidence("highlight-spans.txt", mapped.Count + Environment.NewLine + string.Join(Environment.NewLine, evidence));
                 WriteEvidence("highlight-applied.txt", countJson);
-                WriteEvidence("highlight-snapshot.txt", text);
+                WriteEvidence("highlight-snapshot.txt", string.Join(Environment.NewLine, lines));
             }).Task.Unwrap();
         }
         catch (Exception ex)

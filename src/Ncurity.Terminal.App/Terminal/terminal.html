@@ -100,6 +100,15 @@
         term.write(bytes, function () { resolve(true); });
       });
     };
+    window.ncurityBufferLines = function () {
+      const buf = term.buffer.active;
+      const lines = [];
+      for (let i = 0; i < buf.length; i++) {
+        const line = buf.getLine(i);
+        lines.push(line ? line.translateToString(false) : "");
+      }
+      return lines;
+    };
     window.ncurityApplyHighlights = function (spans) {
       highlightDecorations.forEach(function (d) { d.dispose(); });
       highlightDecorations = [];

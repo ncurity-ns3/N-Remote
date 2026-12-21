@@ -13,9 +13,9 @@ internal static class KeyboardInteractiveWindow
         var dialog = new Window
         {
             Title = string.IsNullOrWhiteSpace(challenge.Name) ? "추가 인증" : challenge.Name,
-            Width = 440,
-            Height = 210 + Math.Max(0, fieldCount - 1) * 62 + (string.IsNullOrWhiteSpace(challenge.Instruction) ? 0 : 36),
-            MinHeight = 210,
+            Width = 460,
+            SizeToContent = SizeToContent.Height,
+            MinHeight = 200,
             Owner = owner,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             ResizeMode = ResizeMode.NoResize,

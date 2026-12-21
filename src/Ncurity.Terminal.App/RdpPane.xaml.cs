@@ -23,8 +23,10 @@ public partial class RdpPane : System.Windows.Controls.UserControl
     {
         try
         {
-            dynamic? ocx = _ax.GetOcx();
-            if (ocx is not null && ocx.Connected != 0) ocx.Disconnect();
+            object? ocx = _ax.GetOcx();
+            if (ocx is null) return;
+            dynamic client = ocx;
+            if (client.Connected != 0) client.Disconnect();
         }
         catch
         {
@@ -37,6 +39,7 @@ public partial class RdpPane : System.Windows.Controls.UserControl
         _started = true;
         try
         {
+            if (!_ax.IsHandleCreated) _ax.CreateControl();
             dynamic ocx = _ax.GetOcx() ?? throw new InvalidOperationException("RDP 컨트롤을 만들지 못했습니다.");
             ocx.Server = _host;
             try { ocx.AdvancedSettings8.RDPPort = _port; } catch { }

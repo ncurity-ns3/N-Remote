@@ -12,7 +12,7 @@
         SourceInitialized="Window_SourceInitialized">
   <DockPanel>
     <Menu DockPanel.Dock="Top" AutomationProperties.Name="메뉴">
-        <MenuItem Header="파일">
+      <MenuItem Header="파일">
         <MenuItem.Icon>
           <Path Data="{StaticResource IconFile}" Style="{StaticResource MenuStrokeIcon}" />
         </MenuItem.Icon>
@@ -206,10 +206,24 @@
             </TreeView.ContextMenu>
             <TreeView.ItemTemplate>
               <HierarchicalDataTemplate ItemsSource="{Binding Children}">
-                <StackPanel Margin="0,1">
-                  <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource NavTextBrush}" />
-                  <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{DynamicResource NavMutedBrush}" />
-                </StackPanel>
+                <DockPanel Margin="0,1">
+                  <Border Width="6" Height="6" CornerRadius="3" Margin="0,0,8,0" VerticalAlignment="Center" Background="{DynamicResource UiAccentFillBrush}">
+                    <Border.Style>
+                      <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding IsLive}" Value="True">
+                            <Setter Property="Visibility" Value="Visible" />
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Border.Style>
+                  </Border>
+                  <StackPanel>
+                    <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource NavTextBrush}" />
+                    <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{DynamicResource NavMutedBrush}" />
+                  </StackPanel>
+                </DockPanel>
               </HierarchicalDataTemplate>
             </TreeView.ItemTemplate>
           </TreeView>
