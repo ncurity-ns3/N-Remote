@@ -17,26 +17,40 @@ public partial class RdpPane : System.Windows.Controls.UserControl
         "3F859AA3-C2D4-4FAA-B0E4-FD0C9C4E5E3A"
     ];
 
-    private readonly System.Windows.Forms.Panel _panel = new() { Dock = DockStyle.Fill };
+    private readonly System.Windows.Forms.Panel _panel = new()
+    {
+        Dock = DockStyle.Fill,
+        BackColor = System.Drawing.Color.FromArgb(14, 20, 27)
+    };
     private readonly string _host;
     private readonly int _port;
+    private readonly string _username;
+    private readonly DispatcherTimer _timeout = new() { Interval = TimeSpan.FromSeconds(45) };
     private RdpAxHost? _ax;
+    private RdpEventSink? _sink;
+    private IConnectionPoint? _connectionPoint;
+    private int _adviseCookie;
     private bool _started;
+    private bool _finished;
 
     public event Action<bool, string>? StartCompleted;
+    public bool IsConnected { get; private set; }
 
-    public RdpPane(string host, int port)
+    public RdpPane(string host, int port, string username)
     {
         InitializeComponent();
         _host = host;
         _port = port;
+        _username = username;
         Host.Child = _panel;
         Loaded += (_, _) => Dispatcher.BeginInvoke(Start, DispatcherPriority.ApplicationIdle);
+        _timeout.Tick += (_, _) => OnTimeout();
         StatusText.Text = "RDP  " + host + ":" + port + "  자격 증명은 이 창 안에서 입력합니다.";
     }
 
     public void Disconnect()
     {
+        _timeout.Stop();
         try
         {
             object? ocx = _ax?.GetOcx();
@@ -47,6 +61,8 @@ public partial class RdpPane : System.Windows.Controls.UserControl
         catch
         {
         }
+        Unadvise();
+        IsConnected = false;
     }
 
     private void Start()
@@ -60,22 +76,135 @@ public partial class RdpPane : System.Windows.Controls.UserControl
             _panel.Controls.Add(_ax);
             if (!_ax.IsHandleCreated) _ax.CreateControl();
             dynamic ocx = _ax.GetOcx() ?? throw new InvalidOperationException("RDP 컨트롤을 만들지 못했습니다.");
+            Advise(ocx);
             ocx.Server = _host;
+            if (!string.IsNullOrWhiteSpace(_username))
+            {
+                try { ocx.UserName = _username; } catch { }
+            }
             TrySetPort(ocx, _port);
             TrySetDesktopSize(ocx);
+            TryEnableNla(ocx);
+            try { ocx.ColorDepth = 32; } catch { }
             ocx.Connect();
-            var message = "RDP 연결 중  " + _host + ":" + _port;
+            var connected = 0;
+            try { connected = (int)ocx.Connected; } catch { }
+            var message = "RDP 연결 중  " + _host + ":" + _port + "  상태 " + connected;
             StatusText.Text = message;
-            WriteRdpEvidence("RDP start " + clsid + " " + _host + ":" + _port);
-            StartCompleted?.Invoke(true, message);
+            WriteRdpEvidence("RDP start " + clsid + " " + _host + ":" + _port + " connected=" + connected);
+            _timeout.Start();
         }
         catch (Exception ex)
         {
-            var message = "RDP를 열지 못했습니다: " + ex.Message;
-            StatusText.Text = message;
+            Finish(false, "RDP를 열지 못했습니다: " + ex.Message);
             WriteRdpEvidence(ex.ToString());
-            StartCompleted?.Invoke(false, message);
         }
+    }
+
+    private void Advise(object ocx)
+    {
+        _sink = new RdpEventSink();
+        _sink.Connecting += () => Dispatcher.BeginInvoke(() =>
+        {
+            StatusText.Text = "RDP 연결 중  " + _host + ":" + _port;
+        });
+        _sink.Connected += () => Dispatcher.BeginInvoke(() => Finish(true, "RDP 연결됨  " + _host + ":" + _port));
+        _sink.LoginComplete += () => Dispatcher.BeginInvoke(() => Finish(true, "RDP 로그인됨  " + _host + ":" + _port));
+        _sink.Disconnected += reason => Dispatcher.BeginInvoke(() =>
+        {
+            var detail = DescribeDisconnect(reason);
+            if (!_finished) Finish(false, "RDP 연결이 끊어졌습니다: " + detail);
+            else StatusText.Text = "RDP 연결이 끊어졌습니다: " + detail;
+        });
+        _sink.FatalError += code => Dispatcher.BeginInvoke(() => Finish(false, "RDP 오류 " + code));
+        _sink.LogonError += code => Dispatcher.BeginInvoke(() =>
+        {
+            StatusText.Text = "RDP 로그온 오류 " + code + ". 자격 증명을 이 창에서 다시 입력하십시오.";
+        });
+
+        var container = (IConnectionPointContainer)ocx;
+        var iid = typeof(IMsTscAxEvents).GUID;
+        container.FindConnectionPoint(ref iid, out _connectionPoint);
+        _connectionPoint.Advise(_sink, out _adviseCookie);
+    }
+
+    private void Unadvise()
+    {
+        try
+        {
+            if (_connectionPoint is not null && _adviseCookie != 0)
+                _connectionPoint.Unadvise(_adviseCookie);
+        }
+        catch
+        {
+        }
+        _adviseCookie = 0;
+        _connectionPoint = null;
+    }
+
+    private void OnTimeout()
+    {
+        _timeout.Stop();
+        if (_finished || IsConnected) return;
+        var state = "unknown";
+        try
+        {
+            dynamic? ocx = _ax?.GetOcx();
+            if (ocx is not null) state = Convert.ToString(ocx.Connected) ?? "unknown";
+        }
+        catch
+        {
+        }
+
+        if (state == "1")
+        {
+            Finish(true, "RDP 연결됨  " + _host + ":" + _port);
+            return;
+        }
+
+        Finish(false, "RDP 연결이 끝나지 않았습니다. 상태 " + state + ". 서버가 응답하지 않거나 자격 증명 창이 뒤에 있을 수 있습니다.");
+    }
+
+    private void Finish(bool ok, string message)
+    {
+        if (_finished && ok == IsConnected) 
+        {
+            StatusText.Text = message;
+            return;
+        }
+        _timeout.Stop();
+        _finished = true;
+        IsConnected = ok;
+        StatusText.Text = message;
+        WriteRdpEvidence(message);
+        StartCompleted?.Invoke(ok, message);
+    }
+
+    private string DescribeDisconnect(int reason)
+    {
+        try
+        {
+            dynamic? ocx = _ax?.GetOcx();
+            if (ocx is not null)
+            {
+                var text = Convert.ToString(ocx.GetErrorDescription((uint)reason, 0u));
+                if (!string.IsNullOrWhiteSpace(text)) return text + " (" + reason + ")";
+            }
+        }
+        catch
+        {
+        }
+        return "코드 " + reason;
+    }
+
+    private static void TryEnableNla(dynamic ocx)
+    {
+        try { ocx.AdvancedSettings9.EnableCredSspSupport = true; } catch { }
+        try { ocx.AdvancedSettings8.EnableCredSspSupport = true; } catch { }
+        try { ocx.AdvancedSettings7.EnableCredSspSupport = true; } catch { }
+        try { ocx.AdvancedSettings2.EnableCredSspSupport = true; } catch { }
+        try { ocx.AdvancedSettings9.AuthenticationLevel = 2; } catch { }
+        try { ocx.AllowPromptingForCredentials = true; } catch { }
     }
 
     private static string ResolveClsid()
@@ -105,6 +234,7 @@ public partial class RdpPane : System.Windows.Controls.UserControl
         var height = Math.Max(600, _panel.ClientSize.Height);
         try { ocx.DesktopWidth = width; } catch { }
         try { ocx.DesktopHeight = height; } catch { }
+        try { ocx.AdvancedSettings9.SmartSizing = true; } catch { }
     }
 
     private static void TrySetPort(dynamic ocx, int port)

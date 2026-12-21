@@ -9,6 +9,6 @@
                Margin="12,6"
                Foreground="{DynamicResource TerminalMutedBrush}"
                AutomationProperties.Name="RDP 상태" />
-    <wf:WindowsFormsHost x:Name="Host" />
+    <wf:WindowsFormsHost x:Name="Host" Background="{DynamicResource TerminalBackgroundBrush}" />
   </DockPanel>
 </UserControl>

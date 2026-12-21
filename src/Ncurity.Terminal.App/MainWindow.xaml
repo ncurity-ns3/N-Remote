@@ -9,7 +9,9 @@
         WindowStartupLocation="CenterScreen"
         Loaded="Window_Loaded"
         Closed="Window_Closed"
-        SourceInitialized="Window_SourceInitialized">
+        Closing="Window_Closing"
+        SourceInitialized="Window_SourceInitialized"
+        PreviewKeyDown="Window_PreviewKeyDown">
   <DockPanel>
     <Menu DockPanel.Dock="Top" AutomationProperties.Name="메뉴">
       <MenuItem Header="파일">
@@ -129,36 +131,36 @@
       <DockPanel>
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
           <Button x:Name="SessionPaneButton" Style="{StaticResource ToolbarIconButton}" Click="SessionPaneButton_Click" ToolTip="세션 창 접기 또는 펼치기" AutomationProperties.Name="세션 창">
-            <Path Data="{StaticResource IconSidebar}" Style="{StaticResource StrokeIcon}" />
+            <Path Data="{StaticResource ToolbarIconSidebar}" Style="{StaticResource ToolbarFillIcon}" />
           </Button>
           <Button Style="{StaticResource ToolbarIconButton}" Click="AddSessionToolbar_Click" ToolTip="세션 추가" AutomationProperties.Name="세션 추가">
-            <Path Data="{StaticResource IconPlus}" Style="{StaticResource StrokeIcon}" />
+            <Path Data="{StaticResource ToolbarIconPlus}" Style="{StaticResource ToolbarFillIcon}" />
           </Button>
           <Button Style="{StaticResource ToolbarIconButton}" Click="SessionManagerMenu_Click" ToolTip="세션 관리자" AutomationProperties.Name="세션 관리자">
-            <Path Data="{StaticResource IconSessions}" Style="{StaticResource StrokeIcon}" />
+            <Path Data="{StaticResource ToolbarIconSessions}" Style="{StaticResource ToolbarFillIcon}" />
           </Button>
           <Border Width="1" Background="{DynamicResource UiBorderBrush}" Margin="8,6,10,6" />
           <Button x:Name="ConnectButton" Style="{StaticResource ToolbarIconButton}" Click="ConnectButton_Click" ToolTip="연결" AutomationProperties.Name="연결">
-            <Path Data="{StaticResource IconConnect}" Style="{StaticResource StrokeIcon}" />
+            <Path Data="{StaticResource ToolbarIconConnect}" Style="{StaticResource ToolbarFillIcon}" />
           </Button>
           <Button x:Name="DisconnectButton" Style="{StaticResource ToolbarIconButton}" Click="DisconnectButton_Click" ToolTip="연결 끊기" AutomationProperties.Name="연결 끊기">
-            <Path Data="{StaticResource IconDisconnect}" Style="{StaticResource StrokeIcon}" />
+            <Path Data="{StaticResource ToolbarIconDisconnect}" Style="{StaticResource ToolbarFillIcon}" />
           </Button>
           <Button x:Name="SftpButton" Style="{StaticResource ToolbarIconButton}" Click="SftpButton_Click" ToolTip="SFTP" AutomationProperties.Name="SFTP" IsEnabled="False">
-            <Path Data="{StaticResource IconSftp}" Style="{StaticResource StrokeIcon}" />
+            <Path Data="{StaticResource ToolbarIconSftp}" Style="{StaticResource ToolbarFillIcon}" />
           </Button>
           <Button Style="{StaticResource ToolbarIconButton}" Click="SerialMenu_Click" ToolTip="Serial" AutomationProperties.Name="Serial">
-            <Path Data="{StaticResource IconSerial}" Style="{StaticResource StrokeIcon}" />
+            <Path Data="{StaticResource ToolbarIconSerial}" Style="{StaticResource ToolbarFillIcon}" />
           </Button>
           <Button Style="{StaticResource ToolbarIconButton}" Click="RdpMenu_Click" ToolTip="RDP" AutomationProperties.Name="RDP">
-            <Path Data="{StaticResource IconRdp}" Style="{StaticResource StrokeIcon}" />
+            <Path Data="{StaticResource ToolbarIconRdp}" Style="{StaticResource ToolbarFillIcon}" />
           </Button>
           <Button x:Name="BroadcastButton" Style="{StaticResource ToolbarIconButton}" Click="BroadcastMenu_Click" ToolTip="브로드캐스트" AutomationProperties.Name="브로드캐스트">
-            <Path Data="{StaticResource IconBroadcast}" Style="{StaticResource StrokeIcon}" />
+            <Path Data="{StaticResource ToolbarIconBroadcast}" Style="{StaticResource ToolbarFillIcon}" />
           </Button>
           <Border Width="1" Background="{DynamicResource UiBorderBrush}" Margin="8,6,10,6" />
           <Button Style="{StaticResource ToolbarIconButton}" Click="SettingsMenu_Click" ToolTip="옵션" AutomationProperties.Name="옵션">
-            <Path Data="{StaticResource IconSettings}" Style="{StaticResource StrokeIcon}" />
+            <Path Data="{StaticResource ToolbarIconSettings}" Style="{StaticResource ToolbarFillIcon}" />
           </Button>
         </StackPanel>
       </DockPanel>
@@ -198,10 +200,12 @@
                     MouseDoubleClick="SessionTree_MouseDoubleClick"
                     PreviewMouseRightButtonDown="SessionTree_PreviewMouseRightButtonDown">
             <TreeView.ContextMenu>
-              <ContextMenu>
+              <ContextMenu Opened="SessionTreeMenu_Opened">
                 <MenuItem Header="새 폴더" Click="NewFolder_Click" AutomationProperties.Name="새 폴더" />
                 <MenuItem Header="폴더 이름 바꾸기" Click="RenameFolder_Click" AutomationProperties.Name="폴더 이름 바꾸기" />
                 <MenuItem Header="세션 이동" Click="MoveSession_Click" AutomationProperties.Name="세션 이동" />
+                <Separator />
+                <MenuItem x:Name="SessionDisconnectMenuItem" Header="연결 끊기" Click="SessionDisconnect_Click" AutomationProperties.Name="세션 연결 끊기" />
               </ContextMenu>
             </TreeView.ContextMenu>
             <TreeView.ItemTemplate>
@@ -299,7 +303,18 @@
         </Border>
 
         <Border x:Name="TerminalHost" Background="{DynamicResource TerminalBackgroundBrush}" Padding="0">
-          <Grid>
+          <Grid x:Name="SplitRoot">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition x:Name="SplitColumn" Width="0" />
+              <ColumnDefinition x:Name="SplitSecondColumn" Width="0" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="*" />
+              <RowDefinition x:Name="SplitRow" Height="0" />
+              <RowDefinition x:Name="SplitSecondRow" Height="0" />
+            </Grid.RowDefinitions>
+            <Grid x:Name="PrimaryPane" Grid.Column="0" Grid.Row="0" Grid.ColumnSpan="3" Grid.RowSpan="3" MouseDown="PrimaryPane_MouseDown">
             <wv2:WebView2 x:Name="TerminalView"
                           AutomationProperties.Name="터미널" />
             <ContentControl x:Name="SftpHost" Visibility="Collapsed" AutomationProperties.Name="SFTP 패널" />
@@ -350,6 +365,18 @@
                 </Border>
               </StackPanel>
             </Border>
+            </Grid>
+            <GridSplitter x:Name="PaneSplitter"
+                          Visibility="Collapsed"
+                          Background="{DynamicResource UiBorderBrush}"
+                          HorizontalAlignment="Stretch"
+                          VerticalAlignment="Stretch"
+                          AutomationProperties.Name="세션 분할 막대" />
+            <Grid x:Name="SecondaryPane" Visibility="Collapsed" MouseDown="SecondaryPane_MouseDown">
+              <wv2:WebView2 x:Name="SecondaryTerminalView" AutomationProperties.Name="분할 터미널" />
+              <ContentControl x:Name="SecondarySftpHost" Visibility="Collapsed" AutomationProperties.Name="분할 SFTP 패널" />
+              <ContentControl x:Name="SecondaryRdpHost" Visibility="Collapsed" AutomationProperties.Name="분할 RDP 패널" />
+            </Grid>
           </Grid>
         </Border>
       </DockPanel>

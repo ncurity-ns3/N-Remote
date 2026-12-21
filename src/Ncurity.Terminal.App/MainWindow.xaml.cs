@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 using Microsoft.Web.WebView2.Core;
 using Ncurity.Terminal;
@@ -25,6 +26,13 @@ public partial class MainWindow : Window
     private HighlightEngine? _highlightEngine;
     private readonly Dictionary<string, SftpPane> _sftpPanes = [];
     private bool _broadcastOn;
+    private bool _secondaryTerminalReady;
+    private bool _splitActive;
+    private bool _splitVertical;
+    private bool _secondaryFocused;
+    private ILiveTerminalSession? _primarySession;
+    private ILiveTerminalSession? _secondarySession;
+    private DateTime _lastShortcutUtc;
 
     public MainWindow()
     {
@@ -145,10 +153,12 @@ public partial class MainWindow : Window
         StartPage.Background = background;
         ShellWell.Background = background;
         SessionTabBar.Background = (System.Windows.Media.Brush)FindResource("TabBarBackgroundBrush");
-        TerminalView.DefaultBackgroundColor = System.Drawing.Color.FromArgb(
+        var drawing = System.Drawing.Color.FromArgb(
             palette.BackgroundColor.R,
             palette.BackgroundColor.G,
             palette.BackgroundColor.B);
+        TerminalView.DefaultBackgroundColor = drawing;
+        SecondaryTerminalView.DefaultBackgroundColor = drawing;
     }
 
     private async Task ApplyTerminalThemeAsync()
@@ -158,6 +168,7 @@ public partial class MainWindow : Window
             WriteEvidence("theme-apply.txt", "webview-not-ready mode=" + TerminalTheme.Mode + " chromeLight=" + ThemeManager.IsChromeLight());
             return;
         }
+        await ApplyThemeToViewAsync(SecondaryTerminalView);
         var palette = TerminalTheme.CurrentPalette();
         WriteEvidence("theme-apply.txt", TerminalTheme.Mode + " " + palette.Name + " " + palette.Background + " chrome=" + ThemeManager.Mode + " chromeLight=" + ThemeManager.IsChromeLight());
         var payload = JsonSerializer.Serialize(new
@@ -333,8 +344,9 @@ public partial class MainWindow : Window
 
     private async void CopyMenu_Click(object sender, RoutedEventArgs e)
     {
-        if (TerminalView.CoreWebView2 is null) return;
-        var json = await TerminalView.CoreWebView2.ExecuteScriptAsync("window.ncurityGetSelection()");
+        var copyView = _activeSession is null ? TerminalView : ViewFor(_activeSession) ?? TerminalView;
+        if (copyView.CoreWebView2 is null) return;
+        var json = await copyView.CoreWebView2.ExecuteScriptAsync("window.ncurityGetSelection()");
         var text = JsonSerializer.Deserialize<string>(json) ?? "";
         if (string.IsNullOrEmpty(text))
         {
@@ -361,8 +373,9 @@ public partial class MainWindow : Window
 
     private async void SelectAllMenu_Click(object sender, RoutedEventArgs e)
     {
-        if (TerminalView.CoreWebView2 is null) return;
-        await TerminalView.CoreWebView2.ExecuteScriptAsync("window.ncuritySelectAll()");
+        var selectView = _activeSession is null ? TerminalView : ViewFor(_activeSession) ?? TerminalView;
+        if (selectView.CoreWebView2 is null) return;
+        await selectView.CoreWebView2.ExecuteScriptAsync("window.ncuritySelectAll()");
         StatusText.Text = "터미널 내용을 모두 선택했습니다.";
     }
 
@@ -438,6 +451,8 @@ public partial class MainWindow : Window
                 CoreWebView2HostResourceAccessKind.Allow);
             TerminalView.CoreWebView2.WebMessageReceived += TerminalView_WebMessageReceived;
             TerminalView.CoreWebView2.Navigate("https://ncurity.terminal/terminal.html");
+            TerminalView.KeyDown += TerminalView_KeyDown;
+            await InitializeSecondaryTerminalAsync(env);
         }
         catch (Exception ex)
         {
@@ -616,10 +631,10 @@ public partial class MainWindow : Window
         await ConnectSessionAsync(_selectedSession, openSftp: false);
     }
 
-    private async Task ConnectSessionAsync(SessionProfile session, bool openSftp)
+    private async Task ConnectSessionAsync(SessionProfile session, bool openSftp, bool forceNew = false)
     {
         var existing = _liveSessions.FirstOrDefault(s => s.Profile.Id == session.Id);
-        if (existing is not null)
+        if (existing is not null && !forceNew)
         {
             await ActivateSessionAsync(existing);
             if (openSftp) await OpenSftpForActiveAsync();
@@ -638,7 +653,7 @@ public partial class MainWindow : Window
                     StatusText.Text = "SFTP는 SSH 연결 후에 열 수 있습니다.";
                     return;
                 }
-                var pane = new RdpPane(session.Host, session.Port);
+                var pane = new RdpPane(session.Host, session.Port, session.Username);
                 var rdpLive = new LiveRdpSession
                 {
                     Id = Guid.NewGuid().ToString("N"),
@@ -649,9 +664,7 @@ public partial class MainWindow : Window
                 {
                     _ = Dispatcher.InvokeAsync(async () =>
                     {
-                        StatusText.Text = ok
-                            ? "연결됨  RDP  " + session.Host + ":" + session.Port
-                            : message;
+                        StatusText.Text = message;
                         if (!ok && _liveSessions.Contains(rdpLive))
                             await DisconnectLiveAsync(rdpLive);
                     });
@@ -659,7 +672,7 @@ public partial class MainWindow : Window
                 _liveSessions.Add(rdpLive);
                 await ActivateSessionAsync(rdpLive);
                 RefreshLiveSessionUi();
-                StatusText.Text = "RDP를 이 창 안에서 여는 중입니다. 자격 증명은 명령줄에 넣지 않았습니다.";
+                StatusText.Text = "RDP 연결 중  " + session.Host + ":" + session.Port;
                 WriteEvidence("rdp-launch.txt", session.Host + ":" + session.Port + Environment.NewLine + "embedded");
                 return;
             }
@@ -756,9 +769,13 @@ public partial class MainWindow : Window
         closing.ReadCts.Cancel();
         await closing.DisposeAsync();
         _liveSessions.Remove(closing);
+        if (ReferenceEquals(_primarySession, closing)) _primarySession = null;
+        if (ReferenceEquals(_secondarySession, closing)) _secondarySession = null;
         if (ReferenceEquals(_activeSession, closing))
             _activeSession = _liveSessions.LastOrDefault();
         await CloseSftpPaneAsync(closing.Id);
+        if (_splitActive && (_primarySession is null || _secondarySession is null))
+            CollapseSplit();
         if (_activeSession is not null) await ActivateSessionAsync(_activeSession);
         else
         {
@@ -805,10 +822,11 @@ public partial class MainWindow : Window
             {
                 var sftp = await _activeSession.Ssh.OpenSftpAsync();
                 pane = new SftpPane(sftp, local, allowBackToTerminal: _activeSession.Profile.Protocol != SessionProtocol.Sftp);
-                pane.BackToTerminalRequested += (_, _) => ShowTerminalSurface();
+                var secondary = _splitActive && _secondaryFocused;
+                pane.BackToTerminalRequested += (_, _) => ShowTerminalSurface(secondary);
                 _sftpPanes[_activeSession.Id] = pane;
             }
-            ShowSftpSurface(pane);
+            ShowSftpSurface(pane, _splitActive && _secondaryFocused);
             StatusText.Text = _activeSession.Profile.Protocol == SessionProtocol.Sftp
                 ? "SFTP를 이 창 안에서 열었습니다."
                 : "SFTP를 이 창 안에서 열었습니다. SSH 셸은 유지됩니다.";
@@ -834,11 +852,11 @@ public partial class MainWindow : Window
                     var chunk = buffer.AsSpan(0, read).ToArray();
                     var text = Encoding.UTF8.GetString(chunk);
                     live.Output.Append(text);
-                    if (ReferenceEquals(_activeSession, live))
+                    if (IsSessionVisible(live))
                     {
                         WriteEvidence("terminal-output.txt", live.Output.ToString());
-                        await WriteTerminalAsync(chunk);
-                        await ApplyHighlightsAsync();
+                        await WriteTerminalAsync(live, chunk);
+                        await ApplyHighlightsAsync(live);
                     }
                 }
                 if (eof)
@@ -878,30 +896,20 @@ public partial class MainWindow : Window
     private async Task ActivateSessionAsync(ILiveTerminalSession live)
     {
         _activeSession = live;
+        if (_splitActive && _secondaryFocused)
+            _secondarySession = live;
+        else
+            _primarySession = live;
         ShowStartPage(false);
         DisconnectButton.IsEnabled = true;
         SftpButton.IsEnabled = live.SupportsSftp;
         SftpMenuItem.IsEnabled = live.SupportsSftp;
-        if (live is LiveRdpSession rdp)
-        {
-            ShowRdpSurface(rdp.Pane);
-        }
-        else if (_sftpPanes.TryGetValue(live.Id, out var pane))
-        {
-            ShowSftpSurface(pane);
-        }
-        else
-        {
-            ShowTerminalSurface();
-            if (TerminalView.CoreWebView2 is not null)
-            {
-                await TerminalView.CoreWebView2.ExecuteScriptAsync("window.ncurityClear()");
-                if (live.Output.Length > 0)
-                    await WriteTerminalAsync(Encoding.UTF8.GetBytes(live.Output.ToString()));
-                await ApplyHighlightsAsync();
-            }
-            await FocusTerminalAsync();
-        }
+        await ShowSessionInPaneAsync(live, _splitActive && _secondaryFocused);
+        if (_splitActive && _primarySession is not null && !ReferenceEquals(_primarySession, live))
+            await ShowSessionInPaneAsync(_primarySession, secondary: false);
+        if (_splitActive && _secondarySession is not null && !ReferenceEquals(_secondarySession, live))
+            await ShowSessionInPaneAsync(_secondarySession, secondary: true);
+        await FocusTerminalAsync();
         RefreshLiveSessionUi();
         RefreshBroadcastBar();
     }
@@ -916,37 +924,23 @@ public partial class MainWindow : Window
             RdpHost.Visibility = Visibility.Collapsed;
             SftpHost.Content = null;
             RdpHost.Content = null;
+            CollapseSplit();
         }
     }
 
     private void ShowTerminalSurface()
     {
-        StartPage.Visibility = Visibility.Collapsed;
-        TerminalView.Visibility = Visibility.Visible;
-        SftpHost.Visibility = Visibility.Collapsed;
-        RdpHost.Visibility = Visibility.Collapsed;
-        SftpHost.Content = null;
-        RdpHost.Content = null;
+        ShowTerminalSurface(secondary: false);
     }
 
     private void ShowSftpSurface(SftpPane pane)
     {
-        StartPage.Visibility = Visibility.Collapsed;
-        TerminalView.Visibility = Visibility.Collapsed;
-        RdpHost.Visibility = Visibility.Collapsed;
-        RdpHost.Content = null;
-        SftpHost.Content = pane;
-        SftpHost.Visibility = Visibility.Visible;
+        ShowSftpSurface(pane, secondary: false);
     }
 
     private void ShowRdpSurface(RdpPane pane)
     {
-        StartPage.Visibility = Visibility.Collapsed;
-        TerminalView.Visibility = Visibility.Collapsed;
-        SftpHost.Visibility = Visibility.Collapsed;
-        SftpHost.Content = null;
-        RdpHost.Content = pane;
-        RdpHost.Visibility = Visibility.Visible;
+        ShowRdpSurface(pane, secondary: false);
     }
 
     private async Task CloseSftpPaneAsync(string sessionId)
@@ -956,6 +950,11 @@ public partial class MainWindow : Window
         {
             SftpHost.Content = null;
             SftpHost.Visibility = Visibility.Collapsed;
+        }
+        if (ReferenceEquals(SecondarySftpHost.Content, pane))
+        {
+            SecondarySftpHost.Content = null;
+            SecondarySftpHost.Visibility = Visibility.Collapsed;
         }
         await pane.Session.DisposeAsync();
     }
@@ -1017,6 +1016,7 @@ public partial class MainWindow : Window
             MessageBoxImage.Question);
         if (answer != MessageBoxResult.Yes) return;
         await DisconnectLiveAsync(live);
+        StatusText.Text = live.Title + " 세션 연결을 끊었습니다.";
     }
 
     private async void StartCommandRun_Click(object sender, RoutedEventArgs e) => await RunStartCommandAsync();
@@ -1245,16 +1245,24 @@ public partial class MainWindow : Window
             switch (type)
             {
                 case "ready":
-                    _terminalReady = true;
+                    if (ReferenceEquals(sender, SecondaryTerminalView.CoreWebView2))
+                        _secondaryTerminalReady = true;
+                    else
+                        _terminalReady = true;
                     WriteEvidence("terminal-ready.txt", "ready");
                     await ApplyTerminalThemeAsync();
                     break;
+                case "shortcut":
+                    await HandleAppShortcutAsync(root.GetProperty("data").GetString() ?? "");
+                    break;
                 case "input":
-                    if (_activeSession is { IsOpen: true })
+                    var target = SessionForSender(sender) ?? _activeSession;
+                    if (target is { IsOpen: true })
                     {
+                        _activeSession = target;
                         var data = root.GetProperty("data").GetString() ?? "";
                         AppendEvidence("terminal-input.txt", data);
-                        await _activeSession.WriteAsync(data);
+                        await target.WriteAsync(data);
                     }
                     break;
                 case "ime":
@@ -1264,11 +1272,12 @@ public partial class MainWindow : Window
                     AppendEvidence("ime-events.txt", imeKind + " data=" + imeData + " value=" + imeValue);
                     break;
                 case "resize":
-                    if (_activeSession is { IsOpen: true })
+                    var resizeTarget = SessionForSender(sender) ?? _activeSession;
+                    if (resizeTarget is { IsOpen: true })
                     {
                         var cols = root.GetProperty("cols").GetInt32();
                         var rows = root.GetProperty("rows").GetInt32();
-                        if (cols > 1 && rows > 0) _activeSession.SetTerminalSize(cols, rows);
+                        if (cols > 1 && rows > 0) resizeTarget.SetTerminalSize(cols, rows);
                     }
                     break;
                 case "copy":
@@ -1293,24 +1302,32 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task WriteTerminalAsync(byte[] chunk)
+    private Task WriteTerminalAsync(byte[] chunk) =>
+        _activeSession is null ? Task.CompletedTask : WriteTerminalAsync(_activeSession, chunk);
+
+    private async Task WriteTerminalAsync(ILiveTerminalSession live, byte[] chunk)
     {
-        if (!_terminalReady || TerminalView.CoreWebView2 is null) return;
+        var view = ViewFor(live);
+        if (view?.CoreWebView2 is null || !IsViewReady(view)) return;
         var b64 = Convert.ToBase64String(chunk);
         await Dispatcher.InvokeAsync(async () =>
         {
-            await TerminalView.CoreWebView2.ExecuteScriptAsync($"window.ncurityWrite({JsonSerializer.Serialize(b64)})");
+            await view.CoreWebView2.ExecuteScriptAsync($"window.ncurityWrite({JsonSerializer.Serialize(b64)})");
         }).Task.Unwrap();
     }
 
-    private async Task ApplyHighlightsAsync()
+    private Task ApplyHighlightsAsync() =>
+        _activeSession is null ? Task.CompletedTask : ApplyHighlightsAsync(_activeSession);
+
+    private async Task ApplyHighlightsAsync(ILiveTerminalSession live)
     {
-        if (_highlightEngine is null || !_terminalReady || TerminalView.CoreWebView2 is null) return;
+        var view = ViewFor(live);
+        if (_highlightEngine is null || view?.CoreWebView2 is null || !IsViewReady(view)) return;
         try
         {
             await Dispatcher.InvokeAsync(async () =>
             {
-                var json = await TerminalView.CoreWebView2.ExecuteScriptAsync("window.ncurityBufferLines()");
+                var json = await view.CoreWebView2.ExecuteScriptAsync("window.ncurityBufferLines()");
                 var lines = JsonSerializer.Deserialize<string[]>(json) ?? [];
                 var mapped = new List<object>();
                 var evidence = new List<string>();
@@ -1324,7 +1341,7 @@ public partial class MainWindow : Window
                     }
                 }
                 var payload = JsonSerializer.Serialize(mapped);
-                var countJson = await TerminalView.CoreWebView2.ExecuteScriptAsync($"window.ncurityApplyHighlights({payload})");
+                var countJson = await view.CoreWebView2.ExecuteScriptAsync($"window.ncurityApplyHighlights({payload})");
                 WriteEvidence("highlight-spans.txt", mapped.Count + Environment.NewLine + string.Join(Environment.NewLine, evidence));
                 WriteEvidence("highlight-applied.txt", countJson);
                 WriteEvidence("highlight-snapshot.txt", string.Join(Environment.NewLine, lines));
@@ -1338,15 +1355,17 @@ public partial class MainWindow : Window
 
     private async Task FocusTerminalAsync()
     {
-        if (TerminalView.CoreWebView2 is null) return;
-        await TerminalView.CoreWebView2.ExecuteScriptAsync("window.ncurityFocus()");
-        TerminalView.Focus();
+        var view = _activeSession is null ? TerminalView : ViewFor(_activeSession) ?? TerminalView;
+        if (view.CoreWebView2 is null) return;
+        await view.CoreWebView2.ExecuteScriptAsync("window.ncurityFocus()");
+        view.Focus();
     }
 
     private async Task PasteToTerminalAsync(string text)
     {
-        if (TerminalView.CoreWebView2 is null) return;
-        await TerminalView.CoreWebView2.ExecuteScriptAsync($"window.ncurityPaste({JsonSerializer.Serialize(text)})");
+        var pasteView = _activeSession is null ? TerminalView : ViewFor(_activeSession) ?? TerminalView;
+        if (pasteView.CoreWebView2 is null) return;
+        await pasteView.CoreWebView2.ExecuteScriptAsync($"window.ncurityPaste({JsonSerializer.Serialize(text)})");
         WriteEvidence("clipboard-paste.txt", text);
     }
 

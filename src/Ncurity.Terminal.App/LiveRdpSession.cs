@@ -12,7 +12,7 @@ internal sealed class LiveRdpSession : ILiveTerminalSession
     public CancellationTokenSource ReadCts { get; } = new();
     public StringBuilder Output { get; } = new();
     public string Title => Profile.Name;
-    public bool IsOpen => true;
+    public bool IsOpen => Pane.IsConnected;
     public bool SupportsSftp => false;
     public SshShellConnection? Ssh => null;
     public Task WriteAsync(string text) => Task.CompletedTask;
