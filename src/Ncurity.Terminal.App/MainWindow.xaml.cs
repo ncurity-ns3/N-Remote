@@ -432,6 +432,7 @@ public partial class MainWindow : Window
             await TerminalView.EnsureCoreWebView2Async(env);
             TerminalView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = true;
             TerminalView.CoreWebView2.Settings.AreDevToolsEnabled = false;
+            TerminalView.CoreWebView2.Settings.AreBrowserAcceleratorKeysEnabled = false;
             TerminalView.CoreWebView2.SetVirtualHostNameToFolderMapping(
                 "ncurity.terminal",
                 AppPaths.TerminalAssetDirectory,

@@ -62,6 +62,10 @@
     term.loadAddon(fitAddon);
     term.open(document.getElementById("terminal"));
     fitAddon.fit();
+    term.attachCustomKeyEventHandler(function (ev) {
+      if (isSystemScreenshotShortcut(ev)) return false;
+      return true;
+    });
     term.focus();
 
     function post(msg) {
@@ -158,7 +162,14 @@
       return lines.join("\n");
     };
 
+    function isSystemScreenshotShortcut(ev) {
+      if (!ev) return false;
+      if (ev.key === "PrintScreen" || ev.keyCode === 44) return true;
+      if (ev.metaKey && ev.shiftKey && (ev.key === "S" || ev.key === "s" || ev.keyCode === 83)) return true;
+      return false;
+    }
     document.addEventListener("keydown", function (ev) {
+      if (isSystemScreenshotShortcut(ev)) return;
       if (ev.ctrlKey && ev.shiftKey && (ev.key === "C" || ev.key === "c")) {
         const sel = term.getSelection();
         if (sel) {
