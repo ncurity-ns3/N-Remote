@@ -286,3 +286,23 @@ WPF UI는 아직 빌드되지 않았다. 동작하지 않는 화면은 만들지
 | UI-16 | SFTP, RDP, Serial, 분할, 브로드캐스트 | NOT TESTED | 요구사항은 유지. 동작이 없어 버튼을 넣지 않음 |
 
 스크린샷: `media/wpf-settings-appearance.png`, `media/wpf-tools-settings-menus.png`. 창은 열어 두었다.
+
+## 13. 세션 이름, 호스트 저장, 밀도 있는 창
+
+- 일자: 2026-12-21
+- 브랜치: `cursor/phase-1-wpf-e787` (로컬, Push 없음)
+- 요구사항은 줄이지 않았다. SFTP, RDP, Serial 버튼은 넣지 않았다.
+- `192.168.42.5`에는 연결하지 않았다.
+
+| ID | 항목 | 결과 | 근거 |
+| --- | --- | --- | --- |
+| UI-17 | 새 세션 이름 빈칸 | PASS | 새 세션 창의 이름·호스트·사용자가 비어 있음 |
+| UI-18 | 편집 시 저장된 이름만 표시 | PASS | `로컬 시험` 속성 창 이름이 `로컬 시험` |
+| UI-19 | 사용자 입력 호스트 저장 | PASS | `저장 확인` 세션에 `192.168.42.5:22` 저장. 저장 후 자동 연결 없음 |
+| UI-20 | 폴더 세션 트리 | PASS | `시험`, `현장` 폴더 아래 세션 표시 |
+| UI-21 | 아이콘 도구 모음 | PASS | 세션 창, 새 세션, 세션 속성, 연결, 연결 끊기, 설정. 한국어 툴팁 |
+| UI-22 | 로컬 SSH 연결 | PASS | `로컬 시험`만 `127.0.0.1:2222`에 연결. `NCURITY_WPF_READY` |
+| UI-23 | 한국어 IME / 복사 붙여넣기 | NOT TESTED | 이번에도 입력·클립보드 실측 없음 |
+| UI-24 | SFTP, RDP, Serial, 분할, 브로드캐스트 | NOT TESTED | 요구사항은 유지. 동작이 없어 버튼을 넣지 않음 |
+
+스크린샷: `media/wpf-new-session-empty.png`, `media/wpf-session-properties.png`, `media/wpf-dense-session-tree.png`. 창은 열어 두었다.

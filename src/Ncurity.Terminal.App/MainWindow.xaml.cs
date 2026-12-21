@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Interop;
 using Microsoft.Web.WebView2.Core;
 using Ncurity.Terminal;
@@ -18,8 +19,9 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _readCts;
     private bool _terminalReady;
     private readonly StringBuilder _outputLog = new();
-    private double _sessionPaneWidth = 268;
+    private double _sessionPaneWidth = 240;
     private bool _sessionPaneCollapsed;
+    private SessionProfile? _selectedSession;
 
     public MainWindow()
     {
@@ -47,17 +49,22 @@ public partial class MainWindow : Window
 
     private void EditSessionMenu_Click(object sender, RoutedEventArgs e)
     {
-        if (SessionList.SelectedItem is not SessionListItem item)
+        if (_selectedSession is null)
         {
-            StatusText.Text = "편집할 세션을 선택하십시오.";
+            StatusText.Text = "속성을 볼 세션을 선택하십시오.";
             return;
         }
-        EditSession(item.Session);
+        EditSession(_selectedSession);
     }
 
-    private void SessionList_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    private void SessionTree_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
     {
-        if (SessionList.SelectedItem is SessionListItem item) EditSession(item.Session);
+        _selectedSession = (e.NewValue as SessionTreeNode)?.Session;
+    }
+
+    private void SessionTree_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (_selectedSession is not null) ConnectButton_Click(sender, e);
     }
 
     private void EditSession(SessionProfile? existing)
@@ -83,9 +90,9 @@ public partial class MainWindow : Window
     {
         if (visible)
         {
-            SessionColumn.MinWidth = 180;
+            SessionColumn.MinWidth = 160;
             SessionColumn.Width = new GridLength(_sessionPaneWidth);
-            SplitterColumn.Width = new GridLength(6);
+            SplitterColumn.Width = new GridLength(4);
             SessionPane.Visibility = Visibility.Visible;
             SessionSplitter.Visibility = Visibility.Visible;
             _sessionPaneCollapsed = false;
@@ -102,7 +109,7 @@ public partial class MainWindow : Window
         }
 
         SessionPaneMenuItem.IsChecked = visible;
-        SessionPaneButton.Content = visible ? "세션 창" : "세션 창 펼치기";
+        SessionPaneButton.ToolTip = visible ? "세션 창 접기" : "세션 창 펼치기";
         SessionPaneButton.SetValue(System.Windows.Automation.AutomationProperties.NameProperty, visible ? "세션 창" : "세션 창 펼치기");
     }
 
@@ -184,7 +191,7 @@ public partial class MainWindow : Window
         AssertNoPasswordColumn(_store);
 
         StatusText.Text = "시작 시 자동 연결하지 않습니다. 세션을 선택한 뒤 연결하십시오.";
-        WriteEvidence("sessions.txt", string.Join(Environment.NewLine, SessionList.Items.Cast<SessionListItem>().Select(i => i.DisplayName)));
+        WriteEvidence("sessions.txt", string.Join(Environment.NewLine, _store.ListSessions().Select(s => s.Name + "  " + s.Username + "@" + s.Host + ":" + s.Port)));
 
         try
         {
@@ -220,17 +227,53 @@ public partial class MainWindow : Window
     private void ReloadSessions(string? selectId = null)
     {
         if (_store is null) return;
-        var items = _store.ListSessions().Select(s => new SessionListItem { Session = s }).ToList();
-        SessionList.ItemsSource = items;
-        SessionCountText.Text = items.Count + "개";
-        if (items.Count == 0) return;
-        var index = 0;
-        if (!string.IsNullOrEmpty(selectId))
+        var sessions = _store.ListSessions();
+        var folders = sessions
+            .GroupBy(s => string.IsNullOrWhiteSpace(s.Folder) ? "기본" : s.Folder)
+            .OrderBy(g => g.Key, StringComparer.CurrentCulture)
+            .Select(g =>
+            {
+                var folder = new SessionTreeNode { Title = g.Key, IsFolder = true };
+                foreach (var session in g.OrderBy(s => s.Name, StringComparer.CurrentCulture))
+                {
+                    folder.Children.Add(new SessionTreeNode
+                    {
+                        Title = session.Name,
+                        Session = session
+                    });
+                }
+                return folder;
+            })
+            .ToList();
+
+        SessionTree.ItemsSource = folders;
+        SessionCountText.Text = sessions.Count + "개";
+        _selectedSession = null;
+        if (sessions.Count == 0) return;
+
+        var targetId = selectId ?? sessions[0].Id;
+        Dispatcher.BeginInvoke(() => SelectSessionNode(targetId), System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
+    private void SelectSessionNode(string sessionId)
+    {
+        foreach (var folder in SessionTree.Items.OfType<SessionTreeNode>())
         {
-            var found = items.FindIndex(i => i.Session.Id == selectId);
-            if (found >= 0) index = found;
+            var folderItem = SessionTree.ItemContainerGenerator.ContainerFromItem(folder) as TreeViewItem;
+            if (folderItem is null) continue;
+            folderItem.IsExpanded = true;
+            folderItem.UpdateLayout();
+            foreach (var child in folder.Children)
+            {
+                if (child.Session?.Id != sessionId) continue;
+                var childItem = folderItem.ItemContainerGenerator.ContainerFromItem(child) as TreeViewItem;
+                if (childItem is null) continue;
+                childItem.IsSelected = true;
+                childItem.BringIntoView();
+                _selectedSession = child.Session;
+                return;
+            }
         }
-        SessionList.SelectedIndex = index;
     }
 
     private static void EnsureLocalLabSession(SqliteTerminalStore store)
@@ -268,20 +311,20 @@ public partial class MainWindow : Window
     private async void ConnectButton_Click(object sender, RoutedEventArgs e)
     {
         if (_connection is not null) return;
-        if (SessionList.SelectedItem is not SessionListItem item)
+        if (_selectedSession is null)
         {
             StatusText.Text = "연결할 세션을 선택하십시오.";
             return;
         }
 
+        var session = _selectedSession;
         try
         {
-            LocalTestPolicy.EnsureLocalTestServer(item.Session.Host, item.Session.Port);
             ConnectButton.IsEnabled = false;
             StatusText.Text = "연결 중...";
 
             string? password = null;
-            if (item.Session.AuthMethod == SessionAuthMethod.Password)
+            if (session.AuthMethod == SessionAuthMethod.Password)
             {
                 password = PromptPassword();
                 if (password is null)
@@ -292,10 +335,10 @@ public partial class MainWindow : Window
                 }
             }
 
-            var trusted = _store!.GetKnownHostFingerprint(item.Session.Host, item.Session.Port);
+            var trusted = _store!.GetKnownHostFingerprint(session.Host, session.Port);
             _connection = await SshShellConnection.ConnectAsync(new SshConnectRequest
             {
-                Session = item.Session,
+                Session = session,
                 Password = password,
                 TrustedFingerprintSha256 = trusted,
                 AcceptUnknownHostKey = trusted is null
@@ -303,12 +346,12 @@ public partial class MainWindow : Window
             password = null;
 
             if (trusted is null)
-                _store.SaveKnownHost(item.Session.Host, item.Session.Port, _connection.ServerFingerprintSha256);
+                _store.SaveKnownHost(session.Host, session.Port, _connection.ServerFingerprintSha256);
 
             await _connection.OpenShellAsync();
             TerminalPlaceholder.Visibility = Visibility.Collapsed;
             DisconnectButton.IsEnabled = true;
-            StatusText.Text = $"연결됨  {item.Session.Username}@{item.Session.Host}:{item.Session.Port}  지문 {_connection.ServerFingerprintSha256}";
+            StatusText.Text = $"연결됨  {session.Username}@{session.Host}:{session.Port}  지문 {_connection.ServerFingerprintSha256}";
             WriteEvidence("connected.txt", StatusText.Text);
 
             _readCts = new CancellationTokenSource();

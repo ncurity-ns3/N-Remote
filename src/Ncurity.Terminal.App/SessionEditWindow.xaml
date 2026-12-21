@@ -1,49 +1,70 @@
 <Window x:Class="Ncurity.Terminal.App.SessionEditWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="세션"
-        Width="520" Height="520"
-        MinWidth="480" MinHeight="480"
+        Title="세션 속성"
+        Width="500" Height="540"
+        MinWidth="460" MinHeight="500"
         ResizeMode="CanResize"
         WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False"
-        AutomationProperties.Name="세션 편집 창">
-  <DockPanel Margin="20">
-    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+        AutomationProperties.Name="세션 속성 창">
+  <DockPanel Margin="16">
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
       <Button Content="취소" Click="Cancel_Click" AutomationProperties.Name="세션 취소" />
       <Button Content="저장" Style="{DynamicResource PrimaryButton}" Click="Save_Click" Margin="0" AutomationProperties.Name="세션 저장" />
     </StackPanel>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
       <StackPanel>
-        <TextBlock x:Name="HeadingText" Text="새 세션" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource UiTextBrush}" Margin="0,0,0,8" />
-        <TextBlock Text="로컬 시험 SSH 세션만 저장합니다. 비밀번호는 SQLite에 넣지 않습니다."
-                   TextWrapping="Wrap" Margin="0,0,0,14" Foreground="{DynamicResource UiMutedBrush}" />
+        <TextBlock x:Name="HeadingText" Text="새 세션" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource UiTextBrush}" Margin="0,0,0,6" />
+        <TextBlock Text="저장만 합니다. 시작하거나 저장할 때 자동 연결하지 않습니다. 비밀번호는 SQLite에 넣지 않습니다."
+                   TextWrapping="Wrap" Margin="0,0,0,12" Foreground="{DynamicResource UiMutedBrush}" />
 
-        <Label Content="이름" />
-        <TextBox x:Name="NameBox" AutomationProperties.Name="세션 이름" Margin="0,0,0,10" />
+        <Grid Margin="0,0,0,8">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="88" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
 
-        <Label Content="폴더" />
-        <TextBox x:Name="FolderBox" AutomationProperties.Name="세션 폴더" Margin="0,0,0,10" />
+          <Label Grid.Row="0" Content="이름" VerticalAlignment="Center" />
+          <TextBox x:Name="NameBox" Grid.Row="0" Grid.Column="1" AutomationProperties.Name="세션 이름" Margin="0,0,0,6" />
 
-        <Label Content="호스트" />
-        <TextBox x:Name="HostBox" AutomationProperties.Name="세션 호스트" Margin="0,0,0,10" />
+          <Label Grid.Row="1" Content="폴더" VerticalAlignment="Center" />
+          <TextBox x:Name="FolderBox" Grid.Row="1" Grid.Column="1" AutomationProperties.Name="세션 폴더" Margin="0,0,0,6" />
 
-        <Label Content="포트" />
-        <TextBox x:Name="PortBox" AutomationProperties.Name="세션 포트" Margin="0,0,0,10" />
+          <Label Grid.Row="2" Content="프로토콜" VerticalAlignment="Center" />
+          <ComboBox x:Name="ProtocolBox" Grid.Row="2" Grid.Column="1" AutomationProperties.Name="세션 프로토콜" Margin="0,0,0,6">
+            <ComboBoxItem Content="SSH" Tag="SSH" IsSelected="True" />
+          </ComboBox>
 
-        <Label Content="사용자" />
-        <TextBox x:Name="UsernameBox" AutomationProperties.Name="세션 사용자" Margin="0,0,0,10" />
+          <Label Grid.Row="3" Content="호스트" VerticalAlignment="Center" />
+          <TextBox x:Name="HostBox" Grid.Row="3" Grid.Column="1" AutomationProperties.Name="세션 호스트" Margin="0,0,0,6" />
 
-        <Label Content="인증" />
-        <ComboBox x:Name="AuthBox" AutomationProperties.Name="세션 인증" Margin="0,0,0,10" SelectionChanged="AuthBox_SelectionChanged">
-          <ComboBoxItem Content="공개키" Tag="PublicKey" />
-          <ComboBoxItem Content="비밀번호" Tag="Password" />
-        </ComboBox>
+          <Label Grid.Row="4" Content="포트" VerticalAlignment="Center" />
+          <TextBox x:Name="PortBox" Grid.Row="4" Grid.Column="1" AutomationProperties.Name="세션 포트" Margin="0,0,0,6" />
+
+          <Label Grid.Row="5" Content="사용자" VerticalAlignment="Center" />
+          <TextBox x:Name="UsernameBox" Grid.Row="5" Grid.Column="1" AutomationProperties.Name="세션 사용자" Margin="0,0,0,6" />
+
+          <Label Grid.Row="6" Content="인증" VerticalAlignment="Center" />
+          <ComboBox x:Name="AuthBox" Grid.Row="6" Grid.Column="1" AutomationProperties.Name="세션 인증" SelectionChanged="AuthBox_SelectionChanged">
+            <ComboBoxItem Content="공개키" Tag="PublicKey" />
+            <ComboBoxItem Content="비밀번호" Tag="Password" />
+          </ComboBox>
+        </Grid>
 
         <StackPanel x:Name="KeyPanel">
           <Label Content="개인키 경로" />
-          <DockPanel Margin="0,0,0,10">
+          <DockPanel Margin="0,0,0,8">
             <Button DockPanel.Dock="Right" Content="찾기" Click="BrowseKey_Click" Margin="8,0,0,0" AutomationProperties.Name="개인키 찾기" />
             <TextBox x:Name="KeyPathBox" AutomationProperties.Name="개인키 경로" />
           </DockPanel>
@@ -53,7 +74,7 @@
                    Text="비밀번호 인증은 연결할 때만 입력합니다. 저장하지 않습니다."
                    TextWrapping="Wrap" Foreground="{DynamicResource UiMutedBrush}" Visibility="Collapsed"
                    AutomationProperties.Name="비밀번호 안내" />
-        <TextBlock x:Name="ErrorText" Foreground="#B42318" TextWrapping="Wrap" Margin="0,10,0,0" AutomationProperties.Name="세션 오류" />
+        <TextBlock x:Name="ErrorText" Foreground="#B42318" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.Name="세션 오류" />
       </StackPanel>
     </ScrollViewer>
   </DockPanel>

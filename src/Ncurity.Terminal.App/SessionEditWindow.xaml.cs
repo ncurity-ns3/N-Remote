@@ -16,17 +16,33 @@ public partial class SessionEditWindow : Window
     {
         InitializeComponent();
         _existing = existing;
-        HeadingText.Text = existing is null ? "새 세션" : "세션 편집";
+        HeadingText.Text = existing is null ? "새 세션" : "세션 속성";
         Title = HeadingText.Text;
 
-        NameBox.Text = existing?.Name ?? "로컬 시험";
-        FolderBox.Text = existing?.Folder ?? "시험";
-        HostBox.Text = existing?.Host ?? LocalTestPolicy.Host;
-        PortBox.Text = (existing?.Port ?? LocalTestPolicy.Port).ToString();
-        UsernameBox.Text = existing?.Username ?? "ncuritytest";
-        KeyPathBox.Text = existing?.PrivateKeyPath ?? AppPaths.LabPrivateKeyPath ?? "";
-        AuthBox.SelectedIndex = existing?.AuthMethod == SessionAuthMethod.Password ? 1 : 0;
+        if (existing is null)
+        {
+            NameBox.Text = "";
+            FolderBox.Text = "";
+            HostBox.Text = "";
+            PortBox.Text = "22";
+            UsernameBox.Text = "";
+            KeyPathBox.Text = "";
+            AuthBox.SelectedIndex = 0;
+        }
+        else
+        {
+            NameBox.Text = existing.Name;
+            FolderBox.Text = existing.Folder;
+            HostBox.Text = existing.Host;
+            PortBox.Text = existing.Port.ToString();
+            UsernameBox.Text = existing.Username;
+            KeyPathBox.Text = existing.PrivateKeyPath ?? "";
+            AuthBox.SelectedIndex = existing.AuthMethod == SessionAuthMethod.Password ? 1 : 0;
+        }
+
+        ProtocolBox.SelectedIndex = 0;
         UpdateAuthPanels();
+        Loaded += (_, _) => NameBox.Focus();
     }
 
     private void AuthBox_SelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateAuthPanels();
@@ -63,25 +79,25 @@ public partial class SessionEditWindow : Window
         var folder = FolderBox.Text.Trim();
         var host = HostBox.Text.Trim();
         var username = UsernameBox.Text.Trim();
-        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(username))
+        if (string.IsNullOrWhiteSpace(name))
         {
-            ErrorText.Text = "이름과 사용자를 입력하십시오.";
+            ErrorText.Text = "이름을 입력하십시오.";
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(host))
+        {
+            ErrorText.Text = "호스트를 입력하십시오.";
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(username))
+        {
+            ErrorText.Text = "사용자를 입력하십시오.";
             return;
         }
 
-        if (!int.TryParse(PortBox.Text.Trim(), out var port))
+        if (!int.TryParse(PortBox.Text.Trim(), out var port) || port is < 1 or > 65535)
         {
-            ErrorText.Text = "포트는 숫자여야 합니다.";
-            return;
-        }
-
-        try
-        {
-            LocalTestPolicy.EnsureLocalTestServer(host, port);
-        }
-        catch (Exception ex)
-        {
-            ErrorText.Text = ex.Message;
+            ErrorText.Text = "포트는 1부터 65535 사이의 숫자여야 합니다.";
             return;
         }
 
