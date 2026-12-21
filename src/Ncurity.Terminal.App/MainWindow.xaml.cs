@@ -18,12 +18,85 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _readCts;
     private bool _terminalReady;
     private readonly StringBuilder _outputLog = new();
+    private double _sessionPaneWidth = 268;
+    private bool _sessionPaneCollapsed;
 
     public MainWindow()
     {
         InitializeComponent();
         ConnectButton.IsEnabled = true;
         DisconnectButton.IsEnabled = false;
+    }
+
+    private void ExitMenu_Click(object sender, RoutedEventArgs e) => Close();
+
+    private void AboutMenu_Click(object sender, RoutedEventArgs e)
+    {
+        MessageBox.Show(this, "NCURITY Terminal 0.1.0\n로컬 시험 연결만 사용합니다.", "정보", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void SessionPaneMenu_Click(object sender, RoutedEventArgs e) => SetSessionPaneVisible(SessionPaneMenuItem.IsChecked);
+
+    private void SessionPaneButton_Click(object sender, RoutedEventArgs e) => SetSessionPaneVisible(_sessionPaneCollapsed);
+
+    private void SetSessionPaneVisible(bool visible)
+    {
+        if (visible)
+        {
+            SessionColumn.MinWidth = 180;
+            SessionColumn.Width = new GridLength(_sessionPaneWidth);
+            SplitterColumn.Width = new GridLength(6);
+            SessionPane.Visibility = Visibility.Visible;
+            SessionSplitter.Visibility = Visibility.Visible;
+            _sessionPaneCollapsed = false;
+        }
+        else
+        {
+            if (SessionColumn.ActualWidth > 40) _sessionPaneWidth = SessionColumn.ActualWidth;
+            SessionColumn.MinWidth = 0;
+            SessionColumn.Width = new GridLength(0);
+            SplitterColumn.Width = new GridLength(0);
+            SessionPane.Visibility = Visibility.Collapsed;
+            SessionSplitter.Visibility = Visibility.Collapsed;
+            _sessionPaneCollapsed = true;
+        }
+
+        SessionPaneMenuItem.IsChecked = visible;
+        SessionPaneButton.Content = visible ? "세션 창" : "세션 창 펼치기";
+        SessionPaneButton.SetValue(System.Windows.Automation.AutomationProperties.NameProperty, visible ? "세션 창" : "세션 창 펼치기");
+    }
+
+    private async void CopyMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (TerminalView.CoreWebView2 is null) return;
+        var json = await TerminalView.CoreWebView2.ExecuteScriptAsync("window.ncurityGetSelection()");
+        var text = JsonSerializer.Deserialize<string>(json) ?? "";
+        if (string.IsNullOrEmpty(text))
+        {
+            StatusText.Text = "복사할 터미널 선택이 없습니다.";
+            return;
+        }
+        Clipboard.SetText(text);
+        StatusText.Text = "터미널 선택을 복사했습니다.";
+        WriteEvidence("clipboard-copy.txt", text);
+    }
+
+    private async void PasteMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (!Clipboard.ContainsText())
+        {
+            StatusText.Text = "클립보드에 텍스트가 없습니다.";
+            return;
+        }
+        await PasteToTerminalAsync(Clipboard.GetText());
+        StatusText.Text = "클립보드 텍스트를 터미널에 붙여넣었습니다.";
+    }
+
+    private async void SelectAllMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (TerminalView.CoreWebView2 is null) return;
+        await TerminalView.CoreWebView2.ExecuteScriptAsync("window.ncuritySelectAll()");
+        StatusText.Text = "터미널 내용을 모두 선택했습니다.";
     }
 
     private HwndSource? _hwndSource;

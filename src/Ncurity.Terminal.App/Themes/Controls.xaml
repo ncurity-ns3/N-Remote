@@ -48,6 +48,23 @@
 
   <Style TargetType="Button" BasedOn="{StaticResource ChromeButton}" />
 
+  <Style TargetType="Menu">
+    <Setter Property="Background" Value="{DynamicResource UiPanelBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource UiTextBrush}" />
+    <Setter Property="Padding" Value="6,2" />
+  </Style>
+
+  <Style TargetType="MenuItem">
+    <Setter Property="Foreground" Value="{DynamicResource UiTextBrush}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Padding" Value="10,4" />
+  </Style>
+
+  <Style TargetType="ToolBar">
+    <Setter Property="Background" Value="{DynamicResource UiPanelBrush}" />
+    <Setter Property="Padding" Value="8,4" />
+  </Style>
+
   <Style TargetType="ListBox">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource UiTextBrush}" />
