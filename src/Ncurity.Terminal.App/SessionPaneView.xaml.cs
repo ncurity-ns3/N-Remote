@@ -298,7 +298,7 @@ internal partial class SessionPaneView : UserControl
 
     public string ZoneAtScreen(Point screen) => ZoneAt(PointFromScreen(screen));
 
-    public void PreviewDrop(Point screen) => ShowDropHint(ZoneAtScreen(screen));
+    public void ShowDropPreview(Point screen) => ShowDropHint(ZoneAtScreen(screen));
 
     public void ClearDropHint() => DropHint.Visibility = Visibility.Collapsed;
 

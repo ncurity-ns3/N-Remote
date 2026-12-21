@@ -93,7 +93,7 @@ public partial class MainWindow
     {
         foreach (var pane in AllPanes())
         {
-            if (pane.ContainsScreenPoint(screen)) pane.PreviewDrop(screen);
+            if (pane.ContainsScreenPoint(screen)) pane.ShowDropPreview(screen);
             else pane.ClearDropHint();
         }
     }
