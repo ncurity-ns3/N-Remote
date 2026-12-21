@@ -1,0 +1,9 @@
+spikes/phase0/out/
+spikes/phase0/**/bin/
+spikes/phase0/**/obj/
+**/bin/
+**/obj/
+artifacts/
+**/.ssh-test/
+*.user
+*.db

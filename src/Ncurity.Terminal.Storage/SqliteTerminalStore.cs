@@ -1,0 +1,300 @@
+using Microsoft.Data.Sqlite;
+using Ncurity.Terminal;
+
+namespace Ncurity.Terminal.Storage;
+
+public sealed class SqliteTerminalStore : IDisposable
+{
+    private readonly SqliteConnection _connection;
+
+    public SqliteTerminalStore(string databasePath)
+    {
+        var directory = Path.GetDirectoryName(Path.GetFullPath(databasePath));
+        if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
+        _connection = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = databasePath,
+            Mode = SqliteOpenMode.ReadWriteCreate
+        }.ToString());
+        _connection.Open();
+        Initialize();
+    }
+
+    public void Dispose() => _connection.Dispose();
+
+    public void SaveSession(SessionProfile session)
+    {
+        using var cmd = _connection.CreateCommand();
+        cmd.CommandText =
+            """
+            INSERT INTO sessions (id, name, folder, host, port, username, auth_method, private_key_path, created_utc, updated_utc)
+            VALUES ($id, $name, $folder, $host, $port, $username, $auth, $key, $created, $updated)
+            ON CONFLICT(id) DO UPDATE SET
+              name=$name, folder=$folder, host=$host, port=$port, username=$username,
+              auth_method=$auth, private_key_path=$key, updated_utc=$updated;
+            """;
+        cmd.Parameters.AddWithValue("$id", session.Id);
+        cmd.Parameters.AddWithValue("$name", session.Name);
+        cmd.Parameters.AddWithValue("$folder", session.Folder);
+        cmd.Parameters.AddWithValue("$host", session.Host);
+        cmd.Parameters.AddWithValue("$port", session.Port);
+        cmd.Parameters.AddWithValue("$username", session.Username);
+        cmd.Parameters.AddWithValue("$auth", session.AuthMethod.ToString());
+        cmd.Parameters.AddWithValue("$key", (object?)session.PrivateKeyPath ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$created", session.CreatedUtc.UtcDateTime.ToString("O"));
+        cmd.Parameters.AddWithValue("$updated", session.UpdatedUtc.UtcDateTime.ToString("O"));
+        cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<SessionProfile> ListSessions()
+    {
+        using var cmd = _connection.CreateCommand();
+        cmd.CommandText =
+            """
+            SELECT id, name, folder, host, port, username, auth_method, private_key_path, created_utc, updated_utc
+            FROM sessions ORDER BY name;
+            """;
+        using var reader = cmd.ExecuteReader();
+        var list = new List<SessionProfile>();
+        while (reader.Read())
+        {
+            list.Add(new SessionProfile
+            {
+                Id = reader.GetString(0),
+                Name = reader.GetString(1),
+                Folder = reader.GetString(2),
+                Host = reader.GetString(3),
+                Port = reader.GetInt32(4),
+                Username = reader.GetString(5),
+                AuthMethod = Enum.Parse<SessionAuthMethod>(reader.GetString(6)),
+                PrivateKeyPath = reader.IsDBNull(7) ? null : reader.GetString(7),
+                CreatedUtc = DateTimeOffset.Parse(reader.GetString(8)),
+                UpdatedUtc = DateTimeOffset.Parse(reader.GetString(9))
+            });
+        }
+        return list;
+    }
+
+    public IReadOnlyList<string> SessionColumnNames()
+    {
+        using var cmd = _connection.CreateCommand();
+        cmd.CommandText = "PRAGMA table_info(sessions);";
+        using var reader = cmd.ExecuteReader();
+        var names = new List<string>();
+        while (reader.Read()) names.Add(reader.GetString(1));
+        return names;
+    }
+
+    public string? GetKnownHostFingerprint(string host, int port)
+    {
+        using var cmd = _connection.CreateCommand();
+        cmd.CommandText = "SELECT fingerprint_sha256 FROM known_hosts WHERE host=$host AND port=$port;";
+        cmd.Parameters.AddWithValue("$host", host);
+        cmd.Parameters.AddWithValue("$port", port);
+        return cmd.ExecuteScalar() as string;
+    }
+
+    public void SaveKnownHost(string host, int port, string fingerprintSha256)
+    {
+        using var cmd = _connection.CreateCommand();
+        cmd.CommandText =
+            """
+            INSERT INTO known_hosts (host, port, fingerprint_sha256, updated_utc)
+            VALUES ($host, $port, $fp, $updated)
+            ON CONFLICT(host, port) DO UPDATE SET fingerprint_sha256=$fp, updated_utc=$updated;
+            """;
+        cmd.Parameters.AddWithValue("$host", host);
+        cmd.Parameters.AddWithValue("$port", port);
+        cmd.Parameters.AddWithValue("$fp", fingerprintSha256);
+        cmd.Parameters.AddWithValue("$updated", DateTimeOffset.UtcNow.UtcDateTime.ToString("O"));
+        cmd.ExecuteNonQuery();
+    }
+
+    public void SaveHighlightProfile(HighlightProfile profile)
+    {
+        using var tx = _connection.BeginTransaction();
+        using (var deleteRules = _connection.CreateCommand())
+        {
+            deleteRules.Transaction = tx;
+            deleteRules.CommandText = "DELETE FROM highlight_rules WHERE profile_id=$id;";
+            deleteRules.Parameters.AddWithValue("$id", profile.Id);
+            deleteRules.ExecuteNonQuery();
+        }
+
+        using (var upsert = _connection.CreateCommand())
+        {
+            upsert.Transaction = tx;
+            upsert.CommandText =
+                """
+                INSERT INTO highlight_profiles (id, name, kind, source_file_name, source_sha256, version, count, colors)
+                VALUES ($id, $name, $kind, $file, $sha, $version, $count, $colors)
+                ON CONFLICT(id) DO UPDATE SET
+                  name=$name, kind=$kind, source_file_name=$file, source_sha256=$sha,
+                  version=$version, count=$count, colors=$colors;
+                """;
+            upsert.Parameters.AddWithValue("$id", profile.Id);
+            upsert.Parameters.AddWithValue("$name", profile.Name);
+            upsert.Parameters.AddWithValue("$kind", profile.Kind.ToString());
+            upsert.Parameters.AddWithValue("$file", profile.SourceFileName);
+            upsert.Parameters.AddWithValue("$sha", profile.SourceSha256);
+            upsert.Parameters.AddWithValue("$version", profile.Version);
+            upsert.Parameters.AddWithValue("$count", profile.Count);
+            upsert.Parameters.AddWithValue("$colors", profile.Colors);
+            upsert.ExecuteNonQuery();
+        }
+
+        foreach (var rule in profile.Rules)
+        {
+            using var insert = _connection.CreateCommand();
+            insert.Transaction = tx;
+            insert.CommandText =
+                """
+                INSERT INTO highlight_rules (
+                  profile_id, number, keyword, description, enable, use_regex, case_sens, term_back_color,
+                  text_color_index, back_color_index, bold, italic, underline, strikeout)
+                VALUES (
+                  $profile, $number, $keyword, $description, $enable, $regex, $case, $term,
+                  $text, $back, $bold, $italic, $underline, $strike);
+                """;
+            insert.Parameters.AddWithValue("$profile", profile.Id);
+            insert.Parameters.AddWithValue("$number", rule.Number);
+            insert.Parameters.AddWithValue("$keyword", rule.Keyword);
+            insert.Parameters.AddWithValue("$description", rule.Description);
+            insert.Parameters.AddWithValue("$enable", rule.Enable);
+            insert.Parameters.AddWithValue("$regex", rule.UseRegex);
+            insert.Parameters.AddWithValue("$case", rule.CaseSens);
+            insert.Parameters.AddWithValue("$term", rule.TermBackColor);
+            insert.Parameters.AddWithValue("$text", rule.TextColorIndex);
+            insert.Parameters.AddWithValue("$back", rule.BackColorIndex);
+            insert.Parameters.AddWithValue("$bold", rule.Bold);
+            insert.Parameters.AddWithValue("$italic", rule.Italic);
+            insert.Parameters.AddWithValue("$underline", rule.Underline);
+            insert.Parameters.AddWithValue("$strike", rule.Strikeout);
+            insert.ExecuteNonQuery();
+        }
+
+        tx.Commit();
+    }
+
+    public HighlightProfile LoadHighlightProfile(string profileId)
+    {
+        using var profileCmd = _connection.CreateCommand();
+        profileCmd.CommandText =
+            """
+            SELECT id, name, kind, source_file_name, source_sha256, version, count, colors
+            FROM highlight_profiles WHERE id=$id;
+            """;
+        profileCmd.Parameters.AddWithValue("$id", profileId);
+        string id, name, kind, sourceFile, sha, version, count, colors;
+        using (var profileReader = profileCmd.ExecuteReader())
+        {
+            if (!profileReader.Read()) throw new InvalidOperationException("Highlight profile not found: " + profileId);
+            id = profileReader.GetString(0);
+            name = profileReader.GetString(1);
+            kind = profileReader.GetString(2);
+            sourceFile = profileReader.GetString(3);
+            sha = profileReader.GetString(4);
+            version = profileReader.GetString(5);
+            count = profileReader.GetString(6);
+            colors = profileReader.GetString(7);
+        }
+
+        var rules = new List<HighlightRule>();
+        using var ruleCmd = _connection.CreateCommand();
+        ruleCmd.CommandText =
+            """
+            SELECT number, keyword, description, enable, use_regex, case_sens, term_back_color,
+                   text_color_index, back_color_index, bold, italic, underline, strikeout
+            FROM highlight_rules WHERE profile_id=$id ORDER BY number;
+            """;
+        ruleCmd.Parameters.AddWithValue("$id", profileId);
+        using var ruleReader = ruleCmd.ExecuteReader();
+        while (ruleReader.Read())
+        {
+            rules.Add(new HighlightRule
+            {
+                Number = ruleReader.GetInt32(0),
+                Keyword = ruleReader.GetString(1),
+                Description = ruleReader.GetString(2),
+                Enable = ruleReader.GetString(3),
+                UseRegex = ruleReader.GetString(4),
+                CaseSens = ruleReader.GetString(5),
+                TermBackColor = ruleReader.GetString(6),
+                TextColorIndex = ruleReader.GetString(7),
+                BackColorIndex = ruleReader.GetString(8),
+                Bold = ruleReader.GetString(9),
+                Italic = ruleReader.GetString(10),
+                Underline = ruleReader.GetString(11),
+                Strikeout = ruleReader.GetString(12)
+            });
+        }
+
+        return new HighlightProfile
+        {
+            Id = id,
+            Name = name,
+            Kind = Enum.Parse<HighlightProfileKind>(kind),
+            SourceFileName = sourceFile,
+            SourceSha256 = sha,
+            Version = version,
+            Count = count,
+            Colors = colors,
+            Rules = rules
+        };
+    }
+
+    private void Initialize()
+    {
+        using var cmd = _connection.CreateCommand();
+        cmd.CommandText =
+            """
+            CREATE TABLE IF NOT EXISTS sessions (
+              id TEXT PRIMARY KEY,
+              name TEXT NOT NULL,
+              folder TEXT NOT NULL,
+              host TEXT NOT NULL,
+              port INTEGER NOT NULL,
+              username TEXT NOT NULL,
+              auth_method TEXT NOT NULL,
+              private_key_path TEXT,
+              created_utc TEXT NOT NULL,
+              updated_utc TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS known_hosts (
+              host TEXT NOT NULL,
+              port INTEGER NOT NULL,
+              fingerprint_sha256 TEXT NOT NULL,
+              updated_utc TEXT NOT NULL,
+              PRIMARY KEY (host, port)
+            );
+            CREATE TABLE IF NOT EXISTS highlight_profiles (
+              id TEXT PRIMARY KEY,
+              name TEXT NOT NULL,
+              kind TEXT NOT NULL,
+              source_file_name TEXT NOT NULL,
+              source_sha256 TEXT NOT NULL,
+              version TEXT NOT NULL,
+              count TEXT NOT NULL,
+              colors TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS highlight_rules (
+              profile_id TEXT NOT NULL,
+              number INTEGER NOT NULL,
+              keyword TEXT NOT NULL,
+              description TEXT NOT NULL,
+              enable TEXT NOT NULL,
+              use_regex TEXT NOT NULL,
+              case_sens TEXT NOT NULL,
+              term_back_color TEXT NOT NULL,
+              text_color_index TEXT NOT NULL,
+              back_color_index TEXT NOT NULL,
+              bold TEXT NOT NULL,
+              italic TEXT NOT NULL,
+              underline TEXT NOT NULL,
+              strikeout TEXT NOT NULL,
+              PRIMARY KEY (profile_id, number)
+            );
+            """;
+        cmd.ExecuteNonQuery();
+    }
+}

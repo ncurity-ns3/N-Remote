@@ -1,0 +1,300 @@
+using System.Security.Cryptography;
+using System.Text;
+using Ncurity.Terminal;
+using Ncurity.Terminal.Ssh;
+using Ncurity.Terminal.Storage;
+
+var log = new CheckLog();
+var repo = FindRepoRoot();
+var ejesPath = Path.Combine(repo, "references", "xshell", "Ejes.hls");
+var work = Path.Combine(Path.GetTempPath(), "ncurity-phase1-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(work);
+var dbPath = Path.Combine(work, "terminal.db");
+
+try
+{
+    TestEjesImport(log, ejesPath, dbPath);
+    TestSessionStore(log, dbPath);
+    TestNoAutoConnect(log, dbPath);
+    await TestShellAsync(log, dbPath);
+    await TestHostKeyChangeAsync(log, dbPath);
+    TestNonLocalRejected(log);
+}
+catch (Exception ex)
+{
+    log.Fail("unhandled", ex.ToString());
+}
+
+var outDir = args.Length > 0 ? args[0] : Path.Combine(repo, "artifacts", "phase1");
+Directory.CreateDirectory(outDir);
+File.WriteAllText(Path.Combine(outDir, "phase1-tests.txt"), log.Dump());
+return log.ExitCode;
+
+static void TestEjesImport(CheckLog log, string ejesPath, string dbPath)
+{
+    var before = SHA256.HashData(File.ReadAllBytes(ejesPath));
+    var expected = ReadKeywordsIndependently(ejesPath);
+    var profile = HlsImporter.ImportOriginal(ejesPath, "ejes-original", "Ejes Original");
+    var after = SHA256.HashData(File.ReadAllBytes(ejesPath));
+
+    log.Expect("ejes-source-unchanged", before.AsSpan().SequenceEqual(after), Convert.ToHexString(after));
+    log.Expect("ejes-original-kind", profile.Kind == HighlightProfileKind.Original, profile.Kind.ToString());
+    log.Expect("ejes-count-18", profile.Rules.Count == 18 && profile.Count == "18", $"rules={profile.Rules.Count} count={profile.Count}");
+    log.Expect("ejes-version", profile.Version == "1.1", profile.Version);
+    log.Expect("ejes-independent-count", expected.Count == 18, "independent=" + expected.Count);
+
+    var mismatches = new List<string>();
+    for (var i = 0; i < 18; i++)
+    {
+        if (profile.Rules[i].Keyword != expected[i].Keyword)
+            mismatches.Add($"keyword {i}: imported=[{profile.Rules[i].Keyword}] file=[{expected[i].Keyword}]");
+        if (profile.Rules[i].Description != expected[i].Description)
+            mismatches.Add($"description {i}");
+        if (profile.Rules[i].UseRegex != expected[i].UseRegex)
+            mismatches.Add($"regex flag {i}");
+    }
+    log.Expect("ejes-keywords-spaces-regex-preserved", mismatches.Count == 0, mismatches.Count == 0 ? "18 rules match file bytes" : string.Join("; ", mismatches));
+    log.Expect("ejes-up-spaces", profile.Rules[1].Keyword == " Up ", "[" + profile.Rules[1].Keyword + "]");
+    log.Expect("ejes-ip-regex-unmodified",
+        profile.Rules[0].Keyword == @"[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}.[0-9]{1,3}" && profile.Rules[0].UseRegex == "1",
+        profile.Rules[0].Keyword);
+    log.Expect("ejes-delte-description", profile.Rules[8].Description == "Delte", profile.Rules[8].Description);
+
+    using var store = new SqliteTerminalStore(dbPath);
+    store.SaveHighlightProfile(profile);
+    var loaded = store.LoadHighlightProfile("ejes-original");
+    var storedMismatch = loaded.Rules.Count != profile.Rules.Count ||
+        loaded.Rules.Where((rule, i) => rule.Keyword != profile.Rules[i].Keyword || rule.Description != profile.Rules[i].Description).Any();
+    log.Expect("ejes-sqlite-roundtrip", !storedMismatch && loaded.Kind == HighlightProfileKind.Original,
+        $"stored={loaded.Rules.Count} sha={loaded.SourceSha256}");
+}
+
+static void TestSessionStore(CheckLog log, string dbPath)
+{
+    using var store = new SqliteTerminalStore(dbPath);
+    var now = DateTimeOffset.UtcNow;
+    store.SaveSession(new SessionProfile
+    {
+        Id = "local-lab",
+        Name = "로컬 시험",
+        Folder = "시험",
+        Host = "127.0.0.1",
+        Port = 2222,
+        Username = "ncuritytest",
+        AuthMethod = SessionAuthMethod.PublicKey,
+        PrivateKeyPath = Environment.GetEnvironmentVariable("NCURITY_PHASE0_KEY") ?? "/tmp/ncurity-phase0/client/id_ed25519",
+        CreatedUtc = now,
+        UpdatedUtc = now
+    });
+    store.SaveSession(new SessionProfile
+    {
+        Id = "local-lab-password",
+        Name = "로컬 시험 비밀번호",
+        Host = "127.0.0.1",
+        Port = 2222,
+        Username = "ncuritytest",
+        AuthMethod = SessionAuthMethod.Password,
+        CreatedUtc = now,
+        UpdatedUtc = now
+    });
+
+    var sessions = store.ListSessions();
+    log.Expect("sqlite-session-roundtrip", sessions.Count == 2 && sessions.Any(s => s.Name == "로컬 시험"), "count=" + sessions.Count);
+    var columns = store.SessionColumnNames();
+    var secretColumns = columns.Where(c => c.Contains("password", StringComparison.OrdinalIgnoreCase) || c.Contains("secret", StringComparison.OrdinalIgnoreCase)).ToList();
+    log.Expect("sqlite-no-password-column", secretColumns.Count == 0, string.Join(",", columns));
+}
+
+static void TestNoAutoConnect(CheckLog log, string dbPath)
+{
+    var before = CountLocalSockets();
+    using var store = new SqliteTerminalStore(dbPath);
+    _ = store.ListSessions();
+    _ = store.LoadHighlightProfile("ejes-original");
+    var after = CountLocalSockets();
+    log.Expect("no-auto-connect-on-store-open", after == before, $"sockets before={before} after={after}");
+}
+
+static async Task TestShellAsync(CheckLog log, string dbPath)
+{
+    using var store = new SqliteTerminalStore(dbPath);
+    var keySession = store.ListSessions().Single(s => s.Id == "local-lab");
+    var passwordSession = store.ListSessions().Single(s => s.Id == "local-lab-password");
+    EnsureLocal(keySession);
+    EnsureLocal(passwordSession);
+
+    await ProbeShellAsync(log, store, keySession, password: null, "ssh-shell-publickey");
+    var password = Environment.GetEnvironmentVariable("NCURITY_PHASE0_PASSWORD");
+    if (string.IsNullOrEmpty(password))
+    {
+        log.Fail("ssh-shell-password", "NCURITY_PHASE0_PASSWORD is not set");
+    }
+    else
+    {
+        await ProbeShellAsync(log, store, passwordSession, password, "ssh-shell-password");
+    }
+}
+
+static async Task ProbeShellAsync(CheckLog log, SqliteTerminalStore store, SessionProfile session, string? password, string name)
+{
+    var trusted = store.GetKnownHostFingerprint(session.Host, session.Port);
+    await using var connection = await SshShellConnection.ConnectAsync(new SshConnectRequest
+    {
+        Session = session,
+        Password = password,
+        TrustedFingerprintSha256 = trusted,
+        AcceptUnknownHostKey = trusted is null
+    });
+    if (trusted is null) store.SaveKnownHost(session.Host, session.Port, connection.ServerFingerprintSha256);
+
+    await connection.OpenShellAsync();
+    var marker = "NCURITY_" + name.Replace('-', '_').ToUpperInvariant();
+    await connection.WriteLineAsync("echo " + marker);
+    var output = await connection.ReadUntilAsync(marker, TimeSpan.FromSeconds(5));
+    await connection.WriteLineAsync("printf '%s\\n' '한글셸확인'");
+    var korean = await connection.ReadUntilAsync("한글셸확인", TimeSpan.FromSeconds(5));
+    log.Expect(name, output.Contains(marker, StringComparison.Ordinal) && korean.Contains("한글셸확인", StringComparison.Ordinal),
+        $"pty={connection.IsShellOpen} fingerprint={connection.ServerFingerprintSha256}");
+}
+
+static async Task TestHostKeyChangeAsync(CheckLog log, string dbPath)
+{
+    using var store = new SqliteTerminalStore(dbPath);
+    var session = store.ListSessions().Single(s => s.Id == "local-lab");
+    var actual = store.GetKnownHostFingerprint(session.Host, session.Port);
+    if (actual is null)
+    {
+        log.Fail("ssh-host-key-change-blocked", "known host fingerprint was not stored");
+        return;
+    }
+
+    store.SaveKnownHost(session.Host, session.Port, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+    try
+    {
+        await using var connection = await SshShellConnection.ConnectAsync(new SshConnectRequest
+        {
+            Session = session,
+            TrustedFingerprintSha256 = store.GetKnownHostFingerprint(session.Host, session.Port),
+            AcceptUnknownHostKey = false
+        });
+        log.Fail("ssh-host-key-change-blocked", "connection succeeded with a mismatched fingerprint");
+    }
+    catch (HostKeyChangedException ex)
+    {
+        log.Pass("ssh-host-key-change-blocked", ex.Message);
+    }
+    catch (Exception ex)
+    {
+        log.Fail("ssh-host-key-change-blocked", ex.GetType().Name + ": " + ex.Message);
+    }
+    finally
+    {
+        store.SaveKnownHost(session.Host, session.Port, actual);
+    }
+}
+
+static void TestNonLocalRejected(CheckLog log)
+{
+    try
+    {
+        EnsureLocal(new SessionProfile
+        {
+            Id = "blocked",
+            Name = "blocked",
+            Host = "myvm.com",
+            Port = 22,
+            Username = "root"
+        });
+        log.Fail("refuse-non-local-host", "myvm.com was accepted");
+    }
+    catch (InvalidOperationException ex)
+    {
+        log.Pass("refuse-non-local-host", ex.Message);
+    }
+}
+
+static void EnsureLocal(SessionProfile session)
+{
+    if (session.Host != "127.0.0.1" || session.Port != 2222)
+        throw new InvalidOperationException($"Phase 1 tests may connect only to 127.0.0.1:2222. Refused {session.Host}:{session.Port}.");
+}
+
+static List<(string Keyword, string Description, string UseRegex)> ReadKeywordsIndependently(string path)
+{
+    var bytes = File.ReadAllBytes(path);
+    var text = new UnicodeEncoding(false, true, true).GetString(bytes, 2, bytes.Length - 2);
+    var sections = new SortedDictionary<int, Dictionary<string, string>>();
+    Dictionary<string, string>? current = null;
+    using var reader = new StringReader(text);
+    while (reader.ReadLine() is { } line)
+    {
+        if (line.StartsWith("[Keyword_", StringComparison.Ordinal) && line.EndsWith(']'))
+        {
+            var number = int.Parse(line["[Keyword_".Length..^1]);
+            current = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            sections[number] = current;
+            continue;
+        }
+        if (line.StartsWith('['))
+        {
+            current = null;
+            continue;
+        }
+        if (current is null) continue;
+        var eq = line.IndexOf('=');
+        if (eq < 0) continue;
+        current[line[..eq]] = line[(eq + 1)..];
+    }
+
+    return sections.Values.Select(fields => (fields["Keyword"], fields.GetValueOrDefault("Description") ?? "", fields.GetValueOrDefault("UseRegex") ?? "")).ToList();
+}
+
+static int CountLocalSockets()
+{
+    var count = 0;
+    count += CountProc("/proc/net/tcp", false);
+    count += CountProc("/proc/net/tcp6", true);
+    return count;
+}
+
+static int CountProc(string path, bool ipv6)
+{
+    if (!File.Exists(path)) return 0;
+    var count = 0;
+    foreach (var line in File.ReadAllLines(path).Skip(1))
+    {
+        var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length < 4 || parts[3] != "01") continue;
+        var split = parts[2].Split(':');
+        if (split.Length != 2 || !split[1].Equals("08AE", StringComparison.OrdinalIgnoreCase)) continue;
+        var addr = split[0];
+        var loopback = ipv6
+            ? addr.Equals("00000000000000000000000001000000", StringComparison.OrdinalIgnoreCase) ||
+              addr.Equals("0000000000000000FFFF00000100007F", StringComparison.OrdinalIgnoreCase)
+            : addr.Equals("0100007F", StringComparison.OrdinalIgnoreCase);
+        if (loopback) count++;
+    }
+    return count;
+}
+
+static string FindRepoRoot()
+{
+    var dir = new DirectoryInfo(AppContext.BaseDirectory);
+    while (dir is not null)
+    {
+        if (File.Exists(Path.Combine(dir.FullName, "NcurityTerminal.sln"))) return dir.FullName;
+        dir = dir.Parent;
+    }
+    return "/workspace";
+}
+
+sealed class CheckLog
+{
+    private readonly List<string> _lines = [];
+    public int Failed { get; private set; }
+    public void Pass(string name, string detail) { _lines.Add($"PASS  {name}: {detail}"); Console.WriteLine(_lines[^1]); }
+    public void Fail(string name, string detail) { Failed++; _lines.Add($"FAIL  {name}: {detail}"); Console.WriteLine(_lines[^1]); }
+    public void Expect(string name, bool ok, string detail) { if (ok) Pass(name, detail); else Fail(name, detail); }
+    public string Dump() => string.Join(Environment.NewLine, _lines) + Environment.NewLine;
+    public int ExitCode => Failed == 0 ? 0 : 1;
+}

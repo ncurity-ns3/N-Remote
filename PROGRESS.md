@@ -1,0 +1,193 @@
+# NCURITY Terminal 진행 기록
+
+- 단계: Phase 1 Linux 범위. Windows UI는 아직 시작하지 않음
+- 일자: 2026-12-21
+- 작업 환경: Linux x64, .NET SDK 10.0.405
+- 대상 저장소: N-Remote
+- 원격 Push: 하지 않음
+- PR: 열지 않음
+- 배포: 하지 않음
+- 연결 대상: 로컬 시험 서버 `127.0.0.1:2222` 만 사용
+
+## 1. 산출물
+
+- `REQUIREMENTS.md`
+- `ARCHITECTURE.md`
+- `DEVELOPMENT_PLAN.md`
+- `TEST_PLAN.md`
+- `PROGRESS.md`
+- `spikes/phase0/` 실행 스파이크
+- `NcurityTerminal.sln` 및 `src/`, `tests/` Phase 1 Linux 골격
+
+SFTP 요구사항 기록: **SFTP에서 파일을 드래그하면 파일이 이동되어야 한다.** `REQUIREMENTS.md` 5절과 `TEST_PLAN.md` SFTP-04에 넣었다.
+
+## 2. Phase 0 검증 결과
+
+| ID | 항목 | 결과 | 근거 |
+| --- | --- | --- | --- |
+| P0-01 | SSH 연결 | PASS | OpenSSH, SSH.NET, Tmds.Ssh, Paramiko가 로컬 서버에 연결. Tmds.Ssh PTY 셸 `TMDS_PTY_OK` |
+| P0-02 | 같은 연결의 SFTP | PASS | Tmds.Ssh: 셸+SFTP 동안 클라이언트 소켓 1 유지. SSH.NET 공개 API는 소켓 1→2로 FAIL |
+| P0-03 | 다중 SSH 채널 | PASS | Tmds.Ssh 한 소켓에서 셸 2개와 exec. SSH.NET도 한 SshClient에서 다중 채널 성공 |
+| P0-04 | SCP | PASS | SSH.NET ScpClient 송수신 성공. Tmds.Ssh는 같은 연결 exec 채널의 SCP 송수신 성공 |
+| P0-05 | 실시간 하이라이트 | PASS | 합성 규칙 엔진 스파이크. 원본 규칙 분석은 P0-06. 제품 UI 렌더링은 NOT TESTED |
+| P0-06 | HLS/SCS 원본 분석 | PASS | 원본 5종을 수정하지 않고 분석. 스크린샷 색 대조는 부분 확인. 전체 팔레트 일치는 PASS가 아님 |
+| P0-07 | 대량 로그 성능 | NOT TESTED | UI/터미널 실측 없음. 엔진 합성 측정만 수행: 4,188,890자, 269ms |
+| P0-08 | 한국어 IME/복사/붙여넣기 | BLOCKED | Windows IME/클립보드 없음. UTF-8 한글 exec 왕복만 PASS |
+| P0-09 | 탭 분할/도킹 중 연결 유지 | BLOCKED | WPF 없음. SFTP 종료 후 SSH 셸 유지는 PASS |
+| P0-10 | 임베디드 RDP | BLOCKED | Windows/mstsc 없음 |
+| P0-11 | 폐쇄망 배포 | NOT TESTED | 설치 패키지 없음. 스파이크는 localhost만 사용 |
+| P0-12 | 상업 라이선스 | PASS | Tmds.Ssh MIT, BouncyCastle MIT, SSH.NET MIT 확인. 출시 SBOM은 별도 |
+
+라이브러리 필수 조건 판정:
+
+- Tmds.Ssh 0.90.1: PASS. 제품 SSH/SFTP 라이브러리로 채택
+- SSH.NET 2026.0.1 공개 API: FAIL. 두 번째 TCP 연결과 비밀번호 재입력 때문에 제외
+
+## 3. 세부 실행 결과
+
+### 3.1 로컬 서버
+
+- OpenSSH 로컬 서버를 `127.0.0.1:2222`에만 바인딩
+- 비밀번호 로그인 PASS
+- 공개키 로그인 PASS
+- SFTP/SCP OpenSSH 스모크 PASS
+- 고객/운영 호스트 연결 없음
+
+### 3.2 Tmds.Ssh 0.90.1
+
+- 연결 PASS
+- 인증 후 소켓 1 PASS
+- exec PASS
+- UTF-8 한글 exec PASS
+- PTY 할당/셸 PASS
+- 기존 클라이언트에서 SFTP 열기 PASS
+- Shell+SFTP 동일 전송 PASS
+- 업로드/다운로드 PASS
+- rename 이동 PASS: 원본 삭제, 대상 길이 24
+- 다중 채널 PASS
+- SFTP 종료 후 셸 유지 PASS
+- 같은 전송 SCP PASS
+
+### 3.3 SSH.NET 2026.0.1
+
+- 연결, exec, PTY, 한글 exec PASS
+- 공개 SftpClient 연결 PASS
+- 동일 전송 재사용 FAIL: 셸 소켓 1, SFTP 후 소켓 2, 비밀번호 재사용
+- SCP PASS. 다만 ScpClient도 추가 연결을 염
+- 다중 채널 PASS
+- SFTP 종료 후 셸 유지 PASS. 이 경우 SFTP는 별도 연결이었음
+
+### 3.4 하이라이트 합성 스파이크
+
+PASS:
+
+- Inactive 안의 Active 오탐 없음
+- Unavailable 안의 Available 오탐 없음
+- 앞뒤 공백 키워드 보존
+- 대소문자 구분
+- 정규식 IPv4
+- ANSI가 있어도 원본 불변
+- 분할 수신 후 조립
+- 줄 덮어쓰기, wrap, 커서 이동
+- 잘못된 정규식 자동 수정 없음
+- 정규식 시간 제한
+- 증분 스캔, 전체 스크롤백 재검색 없음
+- 복사/로그용 원본 문자열 유지
+
+이 결과는 합성 규칙에 대한 엔진 검증이다. Ejes 원본 키워드 분석은 `XSHELL_ANALYSIS.md`에 있다. 원본 `Active`는 `Inactive` 안의 `active`에 걸린다.
+
+### 3.5 파서
+
+합성 픽스처 PASS:
+
+- UTF-16 LE BOM
+- `[info]`가 중간에 있어도 전체 스캔
+- Keyword 번호 정렬
+- 값 앞 공백 보존
+- SCS 19키
+
+원본 파일 분석 PASS:
+
+- Ejes.hls: UTF-16 LE BOM, Version=1.1, 키워드 18개, `[info]` 뒤에 Keyword_10..17
+- Sample: 키워드 5개, 이 파일은 `[info]`가 마지막
+- SCS 3종: 각각 키 19개
+- 원본 `Active`/`enable` 부분 문자열 동작과 이스케이프되지 않은 `.` 정규식을 기록. 자동 수정하지 않음
+
+스크린샷 대조 결과: `XSHELL_ANALYSIS.md` 8절.
+
+- `SJSONG_Black 1` 편집 견본 19키는 원본 SCS를 RGB로 읽은 값과 같음
+- 색 구성표 선택 미리보기의 일반 ANSI 글자도 같은 RGB 값
+- 그 선택 미리보기의 Bold 글자는 `00ff00`이고, bold ANSI 키의 정확한 픽셀은 그 스크린샷에 없음
+- 하이라이트 미리보기는 19행이고 `Offline`이 있음. Ejes.hls 18개와 다름. 이 집합 일치는 FAIL
+- 터미널의 IP는 `ffff55`, `Active`는 `55ffff`. 본문 녹색은 `00ff00`
+- Ejes TextColorIndex 전체 대응과 Xshell 전체 팔레트 일치는 확인되지 않음
+
+## 4. Phase 1 Linux 실행 결과
+
+솔루션: `NcurityTerminal.sln`, 제품 버전 0.1.0.
+
+- `Ncurity.Terminal.Core`: 세션 모델, Ejes 원본 가져오기
+- `Ncurity.Terminal.Storage`: SQLite. 비밀번호 열 없음
+- `Ncurity.Terminal.Ssh`: Tmds.Ssh 0.90.1 PTY 셸
+- `Ncurity.Terminal.Cli`: 콘솔 검증 진입점. 시작 시 자동 연결 없음
+- `Ncurity.Terminal.Tests`: Linux 실행 시험
+
+동작하지 않는 WPF 화면은 만들지 않았다.
+
+| ID | 항목 | 결과 | 근거 |
+| --- | --- | --- | --- |
+| P1-01 | 솔루션 구조 0.1.0 | PASS | `dotnet build NcurityTerminal.sln -c Release` 경고 0, 오류 0 |
+| P1-02 | 세션 모델과 SQLite 저장 | PASS | 세션 2건 저장/조회. 열 목록에 password 없음 |
+| P1-03 | Ejes.hls 원본 가져오기 | PASS | 18규칙, ` Up ` 공백, IP 정규식, `Delte` 설명 보존. 원본 SHA-256 불변. SQLite 왕복 |
+| P1-04 | 공개키 SSH PTY 셸 | PASS | `127.0.0.1:2222`, 표식과 `한글셸확인` 수신. 지문 `QkmObvnk5MtaLjPRI7RIofAX2Avb6X+0+YbwXag1U5A` |
+| P1-05 | 비밀번호 SSH PTY 셸 | PASS | 같은 로컬 서버. 비밀번호는 연결 중에만 사용하고 DB에 저장하지 않음 |
+| P1-06 | 시작 시 자동 연결 없음 | PASS | 저장소 조회 전후 로컬 SSH 소켓 0 |
+| P1-07 | 호스트 키 변경 차단 | PASS | 저장된 지문이 다르면 `HostKeyChangedException`으로 연결 거부 |
+| P1-08 | 고객 호스트 거부 | PASS | `myvm.com:22` 연결 시도를 시험 정책이 거부. 실제 연결 없음 |
+| P1-09 | WPF / 한국어 UI | BLOCKED | Linux 작업자에 WPF 없음 |
+| P1-10 | 한국어 IME | BLOCKED | Windows IME 없음. 셸 UTF-8 한글 왕복만 PASS |
+| P1-11 | WebView2 터미널 렌더링 | BLOCKED | Linux에서 WebView2 없음 |
+| P1-12 | RDP | BLOCKED | mstsc 없음 |
+| P1-13 | COM / Serial | BLOCKED | Windows COM 없음 |
+| P1-14 | DPAPI / Credential Manager | BLOCKED | Windows 자격 증명 저장소 없음 |
+| P1-15 | CP949/EUC-KR | NOT TESTED | 이번 셸 시험은 UTF-8만 수행 |
+| P1-16 | 제품 SFTP 경로 | NOT TESTED | Phase 1 Linux 범위에 넣지 않음. Phase 0 스파이크 결과는 유지 |
+
+시험 로그: `/workspace/artifacts/phase1/phase1-tests.txt`
+
+## 5. Windows / 제품 기능 중 미실행
+
+아래는 모두 NOT TESTED 또는 BLOCKED이며 PASS가 아니다.
+
+BLOCKED:
+
+- WPF UI, 탭 분할, 도킹, undock
+- 한국어 IME, Windows 클립보드 복사/붙여넣기
+- WebView2 / xterm.js 실렌더링
+- mstsc / 임베디드 RDP
+- COM 포트, USB 분리
+- DPAPI / Credential Manager
+
+NOT TESTED:
+
+- keyboard-interactive, MFA/OTP, agent, jump host, proxy, 포워딩
+- CP949/EUC-KR
+- F5/tmsh/vi/top 등 실제 장비 CLI
+- SFTP 드래그 UI. 요구사항은 기록했고, rename 이동 수단만 확인
+- 세션 관리자 UI, 설치 관리자, 서명, SBOM. SQLite 세션 저장은 P1-02에서 PASS
+- 폐쇄망 설치 패키지
+- 제품 UI에서의 대량 로그 성능
+- 호스트 키 변경 차단의 제품 UI 경로. Linux 연결 경로의 차단은 P1-07에서 PASS
+- Ejes TextColorIndex와 화면 글자색의 전체 대응. 스크린샷 부분 대조는 `XSHELL_ANALYSIS.md` 8절
+
+## 6. 아키텍처 결정
+
+Phase 0 결과로 SSH/SFTP 라이브러리는 Tmds.Ssh 0.90.1 (MIT)로 정한다. SCP는 같은 연결의 exec 채널에서 처리한다. 평문 비밀번호를 SFTP 재연결용으로 보관하지 않는다.
+
+WPF, 터미널 엔진, RDP, Serial, DPAPI는 Windows 검증 전까지 후보로 유지한다.
+
+## 7. 다음 입력
+
+1. Windows 10/11 x64 검증 환경
+2. 하이라이트 인덱스 대응을 확정할 추가 Xshell 화면. 현재 스크린샷 대조는 부분 확인
+3. 사용자 Push/배포 동의. 현재는 로컬 작업만 수행

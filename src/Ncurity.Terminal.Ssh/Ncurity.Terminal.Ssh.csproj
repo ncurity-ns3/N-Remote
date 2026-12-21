@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Ncurity.Terminal.Ssh</RootNamespace>
+    <AssemblyName>Ncurity.Terminal.Ssh</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Ncurity.Terminal.Core\Ncurity.Terminal.Core.csproj" />
+    <PackageReference Include="Tmds.Ssh" Version="0.90.1" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Ncurity.Terminal.Tests</RootNamespace>
+    <AssemblyName>Ncurity.Terminal.Tests</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Ncurity.Terminal.Core\Ncurity.Terminal.Core.csproj" />
+    <ProjectReference Include="..\..\src\Ncurity.Terminal.Storage\Ncurity.Terminal.Storage.csproj" />
+    <ProjectReference Include="..\..\src\Ncurity.Terminal.Ssh\Ncurity.Terminal.Ssh.csproj" />
+  </ItemGroup>
+</Project>

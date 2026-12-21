@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Ncurity.Terminal</RootNamespace>
+    <AssemblyName>Ncurity.Terminal.Core</AssemblyName>
+  </PropertyGroup>
+</Project>
