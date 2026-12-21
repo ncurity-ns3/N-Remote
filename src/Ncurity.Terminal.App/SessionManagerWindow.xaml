@@ -24,13 +24,28 @@
         <TextBlock Text="세션을 추가하거나 선택한 뒤 편집합니다. 연결은 직접 누를 때만 합니다."
                    Margin="0,6,0,0" Foreground="{DynamicResource UiMutedBrush}" TextWrapping="Wrap" />
       </StackPanel>
-      <ListBox x:Name="SessionList" AutomationProperties.Name="관리자 세션 목록" MouseDoubleClick="SessionList_MouseDoubleClick">
+      <ListBox x:Name="SessionList"
+               AutomationProperties.Name="관리자 세션 목록"
+               HorizontalContentAlignment="Stretch"
+               MouseDoubleClick="SessionList_MouseDoubleClick">
         <ListBox.ItemTemplate>
           <DataTemplate>
-            <StackPanel>
-              <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{DynamicResource UiTextBrush}" />
-              <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{DynamicResource UiMutedBrush}" />
-            </StackPanel>
+            <DockPanel>
+              <Button DockPanel.Dock="Right"
+                      Content="X"
+                      Width="28"
+                      Height="28"
+                      Margin="8,0,0,0"
+                      Padding="0"
+                      VerticalAlignment="Center"
+                      Click="RowDelete_Click"
+                      ToolTip="세션 삭제"
+                      AutomationProperties.Name="세션 삭제" />
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{DynamicResource UiTextBrush}" />
+                <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{DynamicResource UiMutedBrush}" />
+              </StackPanel>
+            </DockPanel>
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>

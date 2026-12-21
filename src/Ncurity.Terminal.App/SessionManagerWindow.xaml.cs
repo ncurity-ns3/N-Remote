@@ -108,7 +108,18 @@ public partial class SessionManagerWindow : Window
             MessageBox.Show(this, "삭제할 세션을 선택하십시오.", "세션 관리자");
             return;
         }
+        DeleteSession(item);
+    }
 
+    private void RowDelete_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is not FrameworkElement { DataContext: ManagerSessionItem item }) return;
+        DeleteSession(item);
+    }
+
+    private void DeleteSession(ManagerSessionItem item)
+    {
         var answer = MessageBox.Show(
             this,
             item.Session.Name + " 세션을 삭제할까요?",
