@@ -48,13 +48,20 @@
       </Grid.ColumnDefinitions>
       <Border Grid.Column="0" Background="{DynamicResource UiPanelBrush}" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="12">
         <DockPanel>
-          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+          <Grid DockPanel.Dock="Top" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
             <TextBlock Text="로컬" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource UiTextBrush}" VerticalAlignment="Center" />
-            <Button DockPanel.Dock="Right" Content="위로" Click="LocalUp_Click" AutomationProperties.Name="로컬 위로" />
-          </DockPanel>
-          <Border DockPanel.Dock="Top" Background="{DynamicResource UiElevatedBrush}" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,7" Margin="0,0,0,10">
-            <TextBlock x:Name="LocalPathText" Foreground="{DynamicResource UiTextBrush}" TextTrimming="CharacterEllipsis" AutomationProperties.Name="로컬 경로" />
-          </Border>
+            <Button Grid.Column="1" Content="위로" Click="LocalUp_Click" AutomationProperties.Name="로컬 위로" HorizontalAlignment="Right" />
+          </Grid>
+          <TextBox x:Name="LocalPathBox"
+                   DockPanel.Dock="Top"
+                   Margin="0,0,0,10"
+                   AutomationProperties.Name="로컬 경로"
+                   KeyDown="LocalPathBox_KeyDown"
+                   LostFocus="LocalPathBox_LostFocus" />
           <ListBox x:Name="LocalList"
                    ItemTemplate="{StaticResource SftpFileTemplate}"
                    AutomationProperties.Name="로컬 파일 목록"
@@ -68,13 +75,20 @@
       </Border>
       <Border Grid.Column="2" Background="{DynamicResource UiPanelBrush}" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="12">
         <DockPanel>
-          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+          <Grid DockPanel.Dock="Top" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
             <TextBlock Text="원격" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource UiTextBrush}" VerticalAlignment="Center" />
-            <Button DockPanel.Dock="Right" Content="위로" Click="RemoteUp_Click" AutomationProperties.Name="원격 위로" />
-          </DockPanel>
-          <Border DockPanel.Dock="Top" Background="{DynamicResource UiElevatedBrush}" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,7" Margin="0,0,0,10">
-            <TextBlock x:Name="RemotePathText" Foreground="{DynamicResource UiTextBrush}" TextTrimming="CharacterEllipsis" AutomationProperties.Name="원격 경로" />
-          </Border>
+            <Button Grid.Column="1" Content="위로" Click="RemoteUp_Click" AutomationProperties.Name="원격 위로" HorizontalAlignment="Right" />
+          </Grid>
+          <TextBox x:Name="RemotePathBox"
+                   DockPanel.Dock="Top"
+                   Margin="0,0,0,10"
+                   AutomationProperties.Name="원격 경로"
+                   KeyDown="RemotePathBox_KeyDown"
+                   LostFocus="RemotePathBox_LostFocus" />
           <ListBox x:Name="RemoteList"
                    ItemTemplate="{StaticResource SftpFileTemplate}"
                    AutomationProperties.Name="원격 파일 목록"

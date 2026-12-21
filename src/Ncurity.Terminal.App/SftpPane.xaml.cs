@@ -39,8 +39,17 @@ public partial class SftpPane : UserControl
 
     private async Task RefreshAsync()
     {
-        LocalPathText.Text = _localPath;
-        RemotePathText.Text = _remotePath;
+        try
+        {
+            var resolved = await _sftp.RealPathAsync(_remotePath);
+            if (!string.IsNullOrWhiteSpace(resolved)) _remotePath = resolved;
+        }
+        catch
+        {
+        }
+
+        if (!LocalPathBox.IsKeyboardFocused) LocalPathBox.Text = _localPath;
+        if (!RemotePathBox.IsKeyboardFocused) RemotePathBox.Text = _remotePath;
         LocalList.ItemsSource = ListLocal(_localPath);
         RemoteList.ItemsSource = (await _sftp.ListAsync(_remotePath)).Select(e => new FileItem
         {
@@ -49,7 +58,58 @@ public partial class SftpPane : UserControl
             IsDirectory = e.IsDirectory,
             IsRemote = true
         }).ToList();
-        StatusText.Text = "드래그하면 이동합니다.";
+        StatusText.Text = "원격 경로 " + _remotePath + "  경로를 직접 입력한 뒤 Enter를 누르면 이동합니다.";
+    }
+
+    private async void LocalPathBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        await GoLocalAsync(LocalPathBox.Text);
+    }
+
+    private async void LocalPathBox_LostFocus(object sender, RoutedEventArgs e) => await GoLocalAsync(LocalPathBox.Text);
+
+    private async void RemotePathBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        await GoRemoteAsync(RemotePathBox.Text);
+    }
+
+    private async void RemotePathBox_LostFocus(object sender, RoutedEventArgs e) => await GoRemoteAsync(RemotePathBox.Text);
+
+    private async Task GoLocalAsync(string path)
+    {
+        var next = path.Trim();
+        if (string.IsNullOrWhiteSpace(next) || string.Equals(next, _localPath, StringComparison.OrdinalIgnoreCase)) return;
+        if (!Directory.Exists(next))
+        {
+            StatusText.Text = "로컬 경로를 찾지 못했습니다: " + next;
+            LocalPathBox.Text = _localPath;
+            return;
+        }
+        _localPath = next;
+        await RefreshAsync();
+    }
+
+    private async Task GoRemoteAsync(string path)
+    {
+        var next = path.Trim();
+        if (string.IsNullOrWhiteSpace(next) || string.Equals(next, _remotePath, StringComparison.Ordinal)) return;
+        try
+        {
+            var resolved = await _sftp.RealPathAsync(next);
+            _ = await _sftp.ListAsync(resolved);
+            _remotePath = resolved;
+            RemotePathBox.Text = resolved;
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "원격 경로를 열지 못했습니다: " + ex.Message;
+            RemotePathBox.Text = _remotePath;
+        }
     }
 
     private static List<FileItem> ListLocal(string path)

@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -9,6 +10,122 @@ namespace Ncurity.Terminal.App;
 public partial class MainWindow
 {
     private bool _closingConfirmed;
+    private static IntPtr _screenshotHook;
+    private static HookProc? _screenshotHookProc;
+    private static DateTime _lastForwardedScreenshotUtc;
+
+    private delegate IntPtr HookProc(int nCode, IntPtr wParam, IntPtr lParam);
+
+    private void InstallScreenshotForwarder()
+    {
+        if (_screenshotHook != IntPtr.Zero) return;
+        _screenshotHookProc = ScreenshotHook;
+        _screenshotHook = SetWindowsHookEx(13, _screenshotHookProc, GetModuleHandle(null), 0);
+        try
+        {
+            var dir = AppPaths.EvidenceDirectory;
+            System.IO.Directory.CreateDirectory(dir);
+            System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "screenshot-hook.txt"),
+                _screenshotHook == IntPtr.Zero ? "hook-failed " + Marshal.GetLastWin32Error() : "hook-installed");
+        }
+        catch
+        {
+        }
+    }
+
+    private static void RemoveScreenshotForwarder()
+    {
+        if (_screenshotHook == IntPtr.Zero) return;
+        UnhookWindowsHookEx(_screenshotHook);
+        _screenshotHook = IntPtr.Zero;
+        _screenshotHookProc = null;
+    }
+
+    private static IntPtr ScreenshotHook(int nCode, IntPtr wParam, IntPtr lParam)
+    {
+        if (nCode >= 0 && wParam == (IntPtr)0x0100)
+        {
+            var info = Marshal.PtrToStructure<KbdLlHook>(lParam);
+            var keyUp = (info.flags & 0x80) != 0;
+            var injected = (info.flags & 0x10) != 0;
+            if (!keyUp && !injected && info.vkCode == 0x2C && (GetAsyncKeyState(0x10) & 0x8000) != 0 && OurWindowIsForeground())
+            {
+                var now = DateTime.UtcNow;
+                if ((now - _lastForwardedScreenshotUtc).TotalMilliseconds > 400 && ForwardShiftPrintScreenToPicPick())
+                {
+                    _lastForwardedScreenshotUtc = now;
+                    return (IntPtr)1;
+                }
+            }
+        }
+        return CallNextHookEx(_screenshotHook, nCode, wParam, lParam);
+    }
+
+    private static bool OurWindowIsForeground()
+    {
+        var hwnd = GetForegroundWindow();
+        if (hwnd == IntPtr.Zero) return false;
+        GetWindowThreadProcessId(hwnd, out var pid);
+        return pid == (uint)Environment.ProcessId;
+    }
+
+    private static bool ForwardShiftPrintScreenToPicPick()
+    {
+        var posted = false;
+        foreach (var process in System.Diagnostics.Process.GetProcessesByName("picpick"))
+        {
+            EnumWindows((hwnd, _) =>
+            {
+                GetWindowThreadProcessId(hwnd, out var pid);
+                if (pid == (uint)process.Id)
+                {
+                    PostMessage(hwnd, 0x0312, (IntPtr)203, (IntPtr)((0x2C << 16) | 0x0004));
+                    posted = true;
+                }
+                return true;
+            }, IntPtr.Zero);
+        }
+        return posted;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct KbdLlHook
+    {
+        public uint vkCode;
+        public uint scanCode;
+        public uint flags;
+        public uint time;
+        public UIntPtr extra;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr SetWindowsHookEx(int idHook, HookProc lpfn, IntPtr hMod, uint dwThreadId);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool UnhookWindowsHookEx(IntPtr hhk);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+
+    [DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int vKey);
+
+    [DllImport("user32.dll")]
+    private static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+
+    private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr GetModuleHandle(string? lpModuleName);
 
     private void Window_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {

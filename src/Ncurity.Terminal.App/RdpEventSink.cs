@@ -16,8 +16,7 @@ internal interface IMsTscAxEvents
 }
 
 [ComVisible(true)]
-[ClassInterface(ClassInterfaceType.None)]
-[ComDefaultInterface(typeof(IMsTscAxEvents))]
+[ClassInterface(ClassInterfaceType.AutoDispatch)]
 internal sealed class RdpEventSink : IMsTscAxEvents
 {
     public event Action? Connecting;
@@ -51,7 +50,7 @@ internal interface IConnectionPoint
 {
     void GetConnectionInterface(out Guid pIID);
     void GetConnectionPointContainer(out IConnectionPointContainer ppCPC);
-    void Advise([MarshalAs(UnmanagedType.IUnknown)] object pUnkSink, out int pdwCookie);
+    void Advise([MarshalAs(UnmanagedType.IDispatch)] object pUnkSink, out int pdwCookie);
     void Unadvise(int dwCookie);
     void EnumConnections(out IntPtr ppEnum);
 }

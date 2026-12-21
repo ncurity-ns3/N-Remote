@@ -76,7 +76,14 @@ public partial class RdpPane : System.Windows.Controls.UserControl
             _panel.Controls.Add(_ax);
             if (!_ax.IsHandleCreated) _ax.CreateControl();
             dynamic ocx = _ax.GetOcx() ?? throw new InvalidOperationException("RDP 컨트롤을 만들지 못했습니다.");
-            Advise(ocx);
+            try
+            {
+                Advise(ocx);
+            }
+            catch (Exception ex)
+            {
+                WriteRdpEvidence("RDP event sink skipped: " + ex.Message);
+            }
             ocx.Server = _host;
             if (!string.IsNullOrWhiteSpace(_username))
             {
@@ -93,6 +100,34 @@ public partial class RdpPane : System.Windows.Controls.UserControl
             StatusText.Text = message;
             WriteRdpEvidence("RDP start " + clsid + " " + _host + ":" + _port + " connected=" + connected);
             _timeout.Start();
+            var poll = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            poll.Tick += (_, _) =>
+            {
+                if (_finished)
+                {
+                    poll.Stop();
+                    return;
+                }
+                try
+                {
+                    var state = (int)ocx.Connected;
+                    if (state == 1)
+                    {
+                        poll.Stop();
+                        Finish(true, "RDP 연결됨  " + _host + ":" + _port);
+                    }
+                    else
+                    {
+                        StatusText.Text = "RDP 연결 중  " + _host + ":" + _port + "  상태 " + state;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    poll.Stop();
+                    Finish(false, "RDP 상태를 읽지 못했습니다: " + ex.Message);
+                }
+            };
+            poll.Start();
         }
         catch (Exception ex)
         {

@@ -16,6 +16,9 @@ public sealed class SftpSession : IAsyncDisposable
 
     public SftpSession(SftpClient client) => _client = client;
 
+    public async Task<string> RealPathAsync(string path, CancellationToken cancellationToken = default) =>
+        await _client.GetRealPathAsync(path, cancellationToken);
+
     public async Task<IReadOnlyList<SftpEntry>> ListAsync(string path, CancellationToken cancellationToken = default)
     {
         var list = new List<SftpEntry>();
