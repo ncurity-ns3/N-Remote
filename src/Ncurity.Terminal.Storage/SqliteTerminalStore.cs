@@ -167,6 +167,80 @@ public sealed class SqliteTerminalStore : IDisposable
         if (cmd.ExecuteNonQuery() == 0) throw new InvalidOperationException("세션을 찾지 못했습니다.");
     }
 
+    public static string DisplayFolderName(string? folder) =>
+        string.IsNullOrWhiteSpace(folder) ? "기본" : folder.Trim();
+
+    public IReadOnlyList<SessionProfile> ListSessionsInFolder(string folder)
+    {
+        var target = DisplayFolderName(folder);
+        return ListSessions()
+            .Where(session => string.Equals(DisplayFolderName(session.Folder), target, StringComparison.CurrentCulture))
+            .ToList();
+    }
+
+    public void DeleteFolder(string name, string? moveSessionsTo, bool deleteSessions)
+    {
+        var from = DisplayFolderName(name);
+        var sessions = ListSessionsInFolder(from);
+        if (sessions.Count > 0 && string.IsNullOrWhiteSpace(moveSessionsTo) && !deleteSessions)
+            throw new InvalidOperationException("폴더에 세션이 있습니다. 세션을 옮기거나 함께 삭제해야 합니다.");
+        if (sessions.Count > 0 && !string.IsNullOrWhiteSpace(moveSessionsTo) && deleteSessions)
+            throw new InvalidOperationException("세션을 옮길지 삭제할지 하나만 선택하십시오.");
+
+        string? destination = null;
+        if (sessions.Count > 0 && !string.IsNullOrWhiteSpace(moveSessionsTo))
+        {
+            destination = DisplayFolderName(moveSessionsTo);
+            if (string.Equals(destination, from, StringComparison.CurrentCulture))
+                throw new InvalidOperationException("같은 폴더로는 옮길 수 없습니다.");
+        }
+
+        using var tx = _connection.BeginTransaction();
+        if (destination is not null)
+        {
+            using (var insert = _connection.CreateCommand())
+            {
+                insert.Transaction = tx;
+                insert.CommandText = "INSERT OR IGNORE INTO folders (name) VALUES ($name);";
+                insert.Parameters.AddWithValue("$name", destination);
+                insert.ExecuteNonQuery();
+            }
+            using var move = _connection.CreateCommand();
+            move.Transaction = tx;
+            move.CommandText =
+                """
+                UPDATE sessions
+                SET folder=$to, updated_utc=$updated
+                WHERE folder=$from OR ($from='기본' AND trim(folder)='');
+                """;
+            move.Parameters.AddWithValue("$to", destination);
+            move.Parameters.AddWithValue("$from", from);
+            move.Parameters.AddWithValue("$updated", DateTimeOffset.UtcNow.UtcDateTime.ToString("O"));
+            move.ExecuteNonQuery();
+        }
+        else if (deleteSessions && sessions.Count > 0)
+        {
+            using var removeSessions = _connection.CreateCommand();
+            removeSessions.Transaction = tx;
+            removeSessions.CommandText =
+                """
+                DELETE FROM sessions
+                WHERE folder=$from OR ($from='기본' AND trim(folder)='');
+                """;
+            removeSessions.Parameters.AddWithValue("$from", from);
+            removeSessions.ExecuteNonQuery();
+        }
+
+        using (var removeFolder = _connection.CreateCommand())
+        {
+            removeFolder.Transaction = tx;
+            removeFolder.CommandText = "DELETE FROM folders WHERE name=$from OR ($from='기본' AND trim(name)='');";
+            removeFolder.Parameters.AddWithValue("$from", from);
+            removeFolder.ExecuteNonQuery();
+        }
+        tx.Commit();
+    }
+
     public IReadOnlyList<string> SessionColumnNames()
     {
         using var cmd = _connection.CreateCommand();

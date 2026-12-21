@@ -11,6 +11,9 @@
     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
       <Button Content="원본 다시 가져오기" Click="Reimport_Click" AutomationProperties.Name="하이라이트 원본 다시 가져오기" />
       <Button Content="개선 프로필 만들기" Click="Improve_Click" AutomationProperties.Name="하이라이트 개선 프로필" />
+      <Button Content="규칙 추가" Click="AddRule_Click" AutomationProperties.Name="하이라이트 규칙 추가" />
+      <Button Content="규칙 삭제" Click="DeleteRule_Click" AutomationProperties.Name="하이라이트 규칙 삭제" />
+      <Button Content="규칙 저장" Click="SaveRules_Click" AutomationProperties.Name="하이라이트 규칙 저장" />
       <Button Content="끄기" Click="Off_Click" AutomationProperties.Name="하이라이트 끄기" />
       <Button Content="적용" Style="{DynamicResource PrimaryButton}" Click="Apply_Click" AutomationProperties.Name="하이라이트 적용" />
       <Button Content="닫기" Click="Close_Click" Margin="0" AutomationProperties.Name="하이라이트 닫기" />
@@ -19,7 +22,7 @@
       <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
         <TextBlock Text="하이라이트 프로필" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource UiTextBrush}" />
         <TextBlock x:Name="SummaryText" Margin="0,6,0,0" Foreground="{DynamicResource UiMutedBrush}" TextWrapping="Wrap" AutomationProperties.Name="하이라이트 요약" />
-        <TextBlock Text="원본 파일은 수정하지 않습니다. 개선 프로필은 원본과 따로 둡니다. 하이라이트는 표시만 바꾸고 수신 데이터와 복사 텍스트는 바꾸지 않습니다."
+        <TextBlock Text="원본 파일은 수정하지 않습니다. 원본 규칙을 고치면 편집 프로필로 저장합니다. 하이라이트는 표시만 바꾸고 수신 데이터와 복사 텍스트는 바꾸지 않습니다."
                    Margin="0,4,0,0" Foreground="{DynamicResource UiMutedBrush}" TextWrapping="Wrap" />
       </StackPanel>
       <Grid>
@@ -41,16 +44,17 @@
         <DataGrid x:Name="RuleGrid"
                   Grid.Column="2"
                   AutoGenerateColumns="False"
-                  IsReadOnly="True"
+                  IsReadOnly="False"
                   CanUserAddRows="False"
                   HeadersVisibility="Column"
                   AutomationProperties.Name="하이라이트 규칙 목록">
           <DataGrid.Columns>
-            <DataGridTextColumn Header="번호" Binding="{Binding Number}" Width="60" />
+            <DataGridTextColumn Header="번호" Binding="{Binding Number}" Width="60" IsReadOnly="True" />
             <DataGridTextColumn Header="키워드" Binding="{Binding Keyword}" Width="180" />
             <DataGridTextColumn Header="설명" Binding="{Binding Description}" Width="*" />
             <DataGridTextColumn Header="사용" Binding="{Binding Enable}" Width="60" />
             <DataGridTextColumn Header="정규식" Binding="{Binding UseRegex}" Width="70" />
+            <DataGridTextColumn Header="대소문자" Binding="{Binding CaseSens}" Width="70" />
           </DataGrid.Columns>
         </DataGrid>
       </Grid>

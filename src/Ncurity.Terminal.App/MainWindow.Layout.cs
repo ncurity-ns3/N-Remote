@@ -44,6 +44,7 @@ public partial class MainWindow
         pane.TabDragStarted += (_, _) =>
         {
             foreach (var item in AllPanes()) item.SetDragShield(true);
+            pane.ShowDropPreview(pane.PointToScreen(System.Windows.Input.Mouse.GetPosition(pane)));
         };
         pane.TabDragMoved += (_, screen) => PreviewTabDrag(screen);
         pane.TabDragCompleted += async (_, end) => await CompleteTabDragAsync(end);
@@ -91,10 +92,20 @@ public partial class MainWindow
 
     private void PreviewTabDrag(Point screen)
     {
+        var hit = false;
         foreach (var pane in AllPanes())
         {
-            if (pane.ContainsScreenPoint(screen)) pane.ShowDropPreview(screen);
+            if (pane.ContainsScreenPoint(screen))
+            {
+                pane.ShowDropPreview(screen);
+                hit = true;
+            }
             else pane.ClearDropHint();
+        }
+        if (!hit)
+        {
+            var fallback = FocusedPane();
+            fallback?.ShowDropPreview(screen);
         }
     }
 
@@ -129,7 +140,7 @@ public partial class MainWindow
         source.TakeTab(drop.TabId);
         var created = CreatePane();
         created.InsertTab(tab);
-        if (source.Tabs.Count == 0) source.AddStartTab();
+        if (source.Tabs.Count == 0) RemovePane(source);
         SplitPane(target, created, vertical, placeAfter);
         _focusedPane = created;
         RenderLayout();

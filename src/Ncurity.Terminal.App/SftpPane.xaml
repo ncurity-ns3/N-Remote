@@ -32,6 +32,7 @@
         <Button DockPanel.Dock="Right" Content="터미널로" Click="BackToTerminal_Click" AutomationProperties.Name="터미널로" />
         <StackPanel>
           <TextBlock Text="SFTP" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource UiTextBrush}" />
+          <TextBlock x:Name="SessionIdentityText" Margin="0,4,0,0" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource UiTextBrush}" AutomationProperties.Name="SFTP 연결 대상" />
           <TextBlock Text="파일을 끌면 이동합니다. 전송이 끝난 뒤에만 원본을 지웁니다."
                      Margin="0,4,0,0" Foreground="{DynamicResource UiMutedBrush}" />
         </StackPanel>
@@ -54,7 +55,10 @@
               <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock Text="로컬" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource UiTextBrush}" VerticalAlignment="Center" />
-            <Button Grid.Column="1" Content="위로" Click="LocalUp_Click" AutomationProperties.Name="로컬 위로" HorizontalAlignment="Right" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
+              <Button Content="폴더 열기" Click="LocalFolder_Click" Margin="0,0,8,0" AutomationProperties.Name="로컬 폴더 열기" />
+              <Button Content="위로" Click="LocalUp_Click" AutomationProperties.Name="로컬 위로" />
+            </StackPanel>
           </Grid>
           <TextBox x:Name="LocalPathBox"
                    DockPanel.Dock="Top"
@@ -82,7 +86,10 @@
               <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock Text="원격" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource UiTextBrush}" VerticalAlignment="Center" />
-            <Button Grid.Column="1" Content="위로" Click="RemoteUp_Click" AutomationProperties.Name="원격 위로" HorizontalAlignment="Right" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
+              <Button Content="폴더 열기" Click="RemoteFolder_Click" Margin="0,0,8,0" AutomationProperties.Name="원격 폴더 열기" />
+              <Button Content="위로" Click="RemoteUp_Click" AutomationProperties.Name="원격 위로" />
+            </StackPanel>
           </Grid>
           <TextBox x:Name="RemotePathBox"
                    DockPanel.Dock="Top"

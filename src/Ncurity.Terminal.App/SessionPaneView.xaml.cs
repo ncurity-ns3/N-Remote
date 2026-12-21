@@ -47,7 +47,12 @@ internal partial class SessionPaneView : UserControl
     public event EventHandler<Point>? TabDragMoved;
     public event EventHandler<TabDragEnd>? TabDragCompleted;
 
-    public void SetDragShield(bool visible) => DragShield.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+    public void SetDragShield(bool visible)
+    {
+        DragShield.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        Terminal.Visibility = visible ? Visibility.Hidden : Visibility.Visible;
+        if (!visible) ClearDropHint();
+    }
 
     public PaneTab AddStartTab()
     {
@@ -292,8 +297,9 @@ internal partial class SessionPaneView : UserControl
     public bool ContainsScreenPoint(Point screen)
     {
         if (!IsVisible || ActualWidth <= 0 || ActualHeight <= 0) return false;
-        var local = PointFromScreen(screen);
-        return local.X >= 0 && local.Y >= 0 && local.X <= ActualWidth && local.Y <= ActualHeight;
+        var topLeft = PointToScreen(new Point(0, 0));
+        var bottomRight = PointToScreen(new Point(ActualWidth, ActualHeight));
+        return screen.X >= topLeft.X && screen.X <= bottomRight.X && screen.Y >= topLeft.Y && screen.Y <= bottomRight.Y;
     }
 
     public string ZoneAtScreen(Point screen) => ZoneAt(PointFromScreen(screen));

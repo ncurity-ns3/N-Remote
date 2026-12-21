@@ -15,6 +15,7 @@ try
 {
     TestEjesImport(log, ejesPath, dbPath);
     TestSessionStore(log, dbPath);
+    TestFolderDelete(log, Path.Combine(work, "folder-delete.db"));
     TestNoAutoConnect(log, dbPath);
     await TestShellAsync(log, dbPath);
     await TestHostKeyChangeAsync(log, dbPath);
@@ -103,6 +104,68 @@ static void TestSessionStore(CheckLog log, string dbPath)
     var columns = store.SessionColumnNames();
     var secretColumns = columns.Where(c => c.Contains("password", StringComparison.OrdinalIgnoreCase) || c.Contains("secret", StringComparison.OrdinalIgnoreCase)).ToList();
     log.Expect("sqlite-no-password-column", secretColumns.Count == 0, string.Join(",", columns));
+}
+
+static void TestFolderDelete(CheckLog log, string dbPath)
+{
+    using var store = new SqliteTerminalStore(dbPath);
+    var now = DateTimeOffset.UtcNow;
+    store.SaveFolder("빈폴더");
+    store.SaveSession(new SessionProfile
+    {
+        Id = "keep",
+        Name = "유지",
+        Folder = "시험",
+        Host = "127.0.0.1",
+        Port = 2222,
+        Username = "ncuritytest",
+        CreatedUtc = now,
+        UpdatedUtc = now
+    });
+    store.SaveSession(new SessionProfile
+    {
+        Id = "move-me",
+        Name = "이동",
+        Folder = "현장",
+        Host = "127.0.0.1",
+        Port = 2222,
+        Username = "ncuritytest",
+        CreatedUtc = now,
+        UpdatedUtc = now
+    });
+    store.SaveSession(new SessionProfile
+    {
+        Id = "drop-me",
+        Name = "삭제",
+        Folder = "",
+        Host = "127.0.0.1",
+        Port = 2222,
+        Username = "ncuritytest",
+        CreatedUtc = now,
+        UpdatedUtc = now
+    });
+
+    store.DeleteFolder("빈폴더", null, false);
+    log.Expect("folder-delete-empty", !store.ListFolders().Contains("빈폴더"), string.Join(",", store.ListFolders()));
+
+    var blocked = false;
+    try { store.DeleteFolder("현장", null, false); }
+    catch (InvalidOperationException) { blocked = true; }
+    log.Expect("folder-delete-requires-session-action", blocked && store.ListSessionsInFolder("현장").Count == 1, "blocked=" + blocked);
+
+    store.DeleteFolder("현장", "시험", false);
+    log.Expect("folder-delete-moves-sessions",
+        store.ListSessionsInFolder("현장").Count == 0
+        && store.ListSessions().Any(s => s.Id == "move-me" && s.Folder == "시험")
+        && !store.ListFolders().Contains("현장"),
+        string.Join(",", store.ListFolders()));
+
+    store.DeleteFolder("기본", null, true);
+    log.Expect("folder-delete-with-sessions",
+        store.ListSessions().All(s => s.Id != "drop-me")
+        && store.ListSessionsInFolder("기본").Count == 0
+        && store.ListSessions().Any(s => s.Id == "keep"),
+        "count=" + store.ListSessions().Count);
 }
 
 static void TestNoAutoConnect(CheckLog log, string dbPath)

@@ -11,6 +11,7 @@ internal interface ILiveTerminalSession
     CancellationTokenSource ReadCts { get; }
     StringBuilder Output { get; }
     string Title { get; }
+    string? LogPath { get; set; }
     bool IsOpen { get; }
     bool SupportsSftp { get; }
     SshShellConnection? Ssh { get; }
@@ -28,6 +29,7 @@ internal sealed class LiveSshSession : ILiveTerminalSession
     public CancellationTokenSource ReadCts { get; } = new();
     public StringBuilder Output { get; } = new();
     public string Title => Profile.Name;
+    public string? LogPath { get; set; }
     public bool IsOpen => Connection.IsConnected && (Profile.Protocol == SessionProtocol.Sftp || Connection.IsShellOpen);
     public bool SupportsSftp => true;
     public SshShellConnection? Ssh => Connection;
@@ -46,6 +48,7 @@ internal sealed class LiveSerialSession : ILiveTerminalSession
     public CancellationTokenSource ReadCts { get; } = new();
     public StringBuilder Output { get; } = new();
     public string Title => Profile.Name;
+    public string? LogPath { get; set; }
     public bool IsOpen => Connection.IsOpen;
     public bool SupportsSftp => false;
     public SshShellConnection? Ssh => null;

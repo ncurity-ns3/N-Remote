@@ -257,6 +257,41 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void FolderDelete_Click(object sender, RoutedEventArgs e)
+    {
+        if (_store is null) return;
+        var folder = SelectedFolderName();
+        if (folder is null)
+        {
+            StatusText.Text = "삭제할 폴더를 선택하십시오.";
+            return;
+        }
+
+        var plan = FolderDeleteFlow.Confirm(this, _store, folder);
+        if (plan is null) return;
+        try
+        {
+            if (plan.DeleteSessions)
+            {
+                foreach (var live in _liveSessions.Where(s => plan.SessionIds.Contains(s.Profile.Id)).ToList())
+                    await DisconnectLiveAsync(live);
+            }
+            _store.DeleteFolder(plan.Folder, plan.MoveTo, plan.DeleteSessions);
+            _selectedSession = null;
+            ReloadSessions();
+            StatusText.Text = plan.DeleteSessions
+                ? plan.Folder + " 폴더와 세션을 삭제했습니다."
+                : plan.MoveTo is null
+                    ? plan.Folder + " 폴더를 삭제했습니다."
+                    : plan.Folder + " 폴더를 삭제하고 세션을 " + plan.MoveTo + " 폴더로 옮겼습니다.";
+            WriteEvidence("folder-delete.txt", plan.Folder + " move=" + (plan.MoveTo ?? "") + " deleteSessions=" + plan.DeleteSessions);
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "폴더를 삭제하지 못했습니다: " + ex.Message;
+        }
+    }
+
     private void MoveSession_Click(object sender, RoutedEventArgs e)
     {
         if (_store is null || _selectedSession is null)
@@ -661,6 +696,7 @@ public partial class MainWindow : Window
                             await DisconnectLiveAsync(rdpLive);
                     });
                 };
+                rdpLive.LogPath = SessionLog.Start(session);
                 _liveSessions.Add(rdpLive);
                 await ActivateSessionAsync(rdpLive);
                 RefreshLiveSessionUi();
@@ -684,6 +720,7 @@ public partial class MainWindow : Window
                     Profile = session,
                     Connection = serial
                 };
+                serialLive.LogPath = SessionLog.Start(session);
                 _liveSessions.Add(serialLive);
                 await ActivateSessionAsync(serialLive);
                 RefreshLiveSessionUi();
@@ -723,6 +760,7 @@ public partial class MainWindow : Window
                 Profile = session,
                 Connection = connection
             };
+            live.LogPath = SessionLog.Start(session);
             _liveSessions.Add(live);
             await ActivateSessionAsync(live);
             RefreshLiveSessionUi();
@@ -812,7 +850,7 @@ public partial class MainWindow : Window
             if (!_sftpPanes.TryGetValue(_activeSession.Id, out var pane))
             {
                 var sftp = await _activeSession.Ssh.OpenSftpAsync();
-                pane = new SftpPane(sftp, local, allowBackToTerminal: _activeSession.Profile.Protocol != SessionProtocol.Sftp);
+                pane = new SftpPane(sftp, local, allowBackToTerminal: _activeSession.Profile.Protocol != SessionProtocol.Sftp, _activeSession.Profile);
                 var sessionId = _activeSession.Id;
                 pane.BackToTerminalRequested += (_, _) =>
                 {
@@ -848,6 +886,7 @@ public partial class MainWindow : Window
                     var chunk = buffer.AsSpan(0, read).ToArray();
                     var text = Encoding.UTF8.GetString(chunk);
                     live.Output.Append(text);
+                    SessionLog.Append(live.LogPath, text);
                     if (IsSessionVisible(live))
                     {
                         WriteEvidence("terminal-output.txt", live.Output.ToString());
@@ -901,7 +940,7 @@ public partial class MainWindow : Window
         }
         DisconnectButton.IsEnabled = true;
         SftpButton.IsEnabled = live.SupportsSftp;
-        SftpMenuItem.IsEnabled = live.SupportsSftp;
+        SftpMenuItem.IsEnabled = true;
         if (pane is not null) await ShowSessionInPaneAsync(live, pane);
         foreach (var other in AllPanes())
         {
@@ -932,7 +971,7 @@ public partial class MainWindow : Window
     {
         DisconnectButton.IsEnabled = _activeSession is not null;
         SftpButton.IsEnabled = _activeSession?.SupportsSftp == true;
-        SftpMenuItem.IsEnabled = _activeSession?.SupportsSftp == true;
+        SftpMenuItem.IsEnabled = true;
         ConnectButton.IsEnabled = true;
         ReloadSessions(_selectedSession?.Id ?? _activeSession?.Profile.Id);
     }
@@ -1029,15 +1068,8 @@ public partial class MainWindow : Window
         await ConnectSessionAsync(session, openSftp: command.Verb == "sftp");
     }
 
-    private async void SerialMenu_Click(object sender, RoutedEventArgs e)
-    {
-        if (_selectedSession?.Protocol == SessionProtocol.Serial)
-        {
-            await ConnectSessionAsync(_selectedSession, openSftp: false);
-            return;
-        }
-        StatusText.Text = "Serial 세션을 선택하거나 세션 속성에서 Serial을 저장한 뒤 연결하십시오.";
-    }
+    private async void SerialMenu_Click(object sender, RoutedEventArgs e) =>
+        await OpenQuickConnectAsync(SessionProtocol.Serial);
 
     private async void RdpMenu_Click(object sender, RoutedEventArgs e)
     {
@@ -1047,6 +1079,19 @@ public partial class MainWindow : Window
             return;
         }
         StatusText.Text = "RDP 세션을 선택하거나 세션 속성에서 RDP를 저장한 뒤 연결하십시오.";
+    }
+
+    private async void SftpQuickConnect_Click(object sender, RoutedEventArgs e) =>
+        await OpenQuickConnectAsync(SessionProtocol.Sftp);
+
+    private async void RdpQuickConnect_Click(object sender, RoutedEventArgs e) =>
+        await OpenQuickConnectAsync(SessionProtocol.Rdp);
+
+    private async Task OpenQuickConnectAsync(SessionProtocol protocol)
+    {
+        var dialog = new QuickConnectWindow(protocol) { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.Session is null) return;
+        await ConnectSessionAsync(dialog.Session, openSftp: protocol == SessionProtocol.Sftp);
     }
 
     private void BroadcastMenu_Click(object sender, RoutedEventArgs e)
@@ -1060,7 +1105,7 @@ public partial class MainWindow : Window
         var targets = BroadcastTargets();
         if (targets.Count == 0)
         {
-            StatusText.Text = "브로드캐스트할 SSH 연결이 없습니다.";
+            StatusText.Text = "명령을 보낼 연결 세션이 없습니다.";
             return;
         }
 
@@ -1090,14 +1135,8 @@ public partial class MainWindow : Window
             : "대상: " + string.Join(", ", targets.Select(t => t.Profile.Name + " (" + FolderName(t.Profile) + ")"));
     }
 
-    private List<ILiveTerminalSession> BroadcastTargets()
-    {
-        if (_activeSession is null) return [];
-        var folder = FolderName(_activeSession.Profile);
-        return _liveSessions.Where(s =>
-            s.Ssh is not null &&
-            string.Equals(FolderName(s.Profile), folder, StringComparison.CurrentCulture)).ToList();
-    }
+    private List<ILiveTerminalSession> BroadcastTargets() =>
+        _liveSessions.Where(s => s.IsOpen && s.Profile.Protocol != SessionProtocol.Rdp).ToList();
 
     private static string FolderName(SessionProfile session) =>
         string.IsNullOrWhiteSpace(session.Folder) ? "기본" : session.Folder;
@@ -1136,7 +1175,7 @@ public partial class MainWindow : Window
         var names = string.Join(Environment.NewLine, targets.Select(t => "- " + t.Profile.Name + "  " + t.Profile.Username + "@" + t.Profile.Host + ":" + t.Profile.Port + "  폴더 " + FolderName(t.Profile)));
         var confirm = MessageBox.Show(
             this,
-            "아래 연결된 SSH 세션에만 명령을 보냅니다. 다른 폴더 세션은 보내지 않습니다." + Environment.NewLine + Environment.NewLine + names + Environment.NewLine + Environment.NewLine + "명령: " + command,
+            "아래 연결된 세션에 같은 명령을 보냅니다." + Environment.NewLine + Environment.NewLine + names + Environment.NewLine + Environment.NewLine + "명령: " + command,
             "브로드캐스트 대상 확인",
             MessageBoxButton.OKCancel,
             MessageBoxImage.Question);

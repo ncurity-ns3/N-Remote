@@ -130,7 +130,7 @@ public partial class MainWindow
     private void Window_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
         if (IsScreenshotKey(e)) return;
-        var shortcut = ShortcutFromKey(e);
+        var shortcut = ShortcutMap.ActionFor(e);
         if (shortcut is null) return;
         e.Handled = true;
         _ = HandleAppShortcutAsync(shortcut);
@@ -143,7 +143,7 @@ public partial class MainWindow
             e.Handled = false;
             return;
         }
-        var shortcut = ShortcutFromKey(e);
+        var shortcut = ShortcutMap.ActionFor(e);
         if (shortcut is null) return;
         e.Handled = true;
         _ = HandleAppShortcutAsync(shortcut);
@@ -153,19 +153,6 @@ public partial class MainWindow
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         return key is Key.Snapshot or Key.PrintScreen;
-    }
-
-    private static string? ShortcutFromKey(System.Windows.Input.KeyEventArgs e)
-    {
-        var key = e.Key == Key.System ? e.SystemKey : e.Key;
-        var ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
-        var shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
-        var alt = Keyboard.Modifiers.HasFlag(ModifierKeys.Alt);
-        if (ctrl && !alt && !shift && key == Key.OemOpenBrackets) return "toggle-session-pane";
-        if (ctrl && !alt && !shift && key == Key.N) return "new-tab";
-        if (ctrl && shift && !alt && key == Key.N) return "split-vertical";
-        if (alt && shift && !ctrl && key == Key.N) return "split-horizontal";
-        return null;
     }
 
     private async Task HandleAppShortcutAsync(string shortcut)
@@ -268,7 +255,7 @@ public partial class MainWindow
         if (!_sftpPanes.TryGetValue(live.Id, out var pane))
         {
             var sftp = await live.Ssh.OpenSftpAsync();
-            pane = new SftpPane(sftp, local, allowBackToTerminal: live.Profile.Protocol != SessionProtocol.Sftp);
+            pane = new SftpPane(sftp, local, allowBackToTerminal: live.Profile.Protocol != SessionProtocol.Sftp, live.Profile);
             var sessionId = live.Id;
             pane.BackToTerminalRequested += (_, _) =>
             {
@@ -361,8 +348,26 @@ public partial class MainWindow
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes) return;
-        await DisconnectAllAsync();
+        try
+        {
+            await DisconnectAllAsync();
+        }
+        catch (Exception ex)
+        {
+            WriteEvidence("close-error.txt", ex.ToString());
+        }
         _closingConfirmed = true;
-        Close();
+        _ = Dispatcher.BeginInvoke(() =>
+        {
+            try
+            {
+                Close();
+            }
+            catch (Exception ex)
+            {
+                WriteEvidence("close-error.txt", ex.ToString());
+                Application.Current.Shutdown();
+            }
+        });
     }
 }

@@ -63,6 +63,52 @@ public partial class SessionManagerWindow : Window
         Reload(item.Session.Id);
     }
 
+    private void DeleteFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var folder = SessionList.SelectedItem is ManagerSessionItem item
+            ? item.Session.Folder
+            : ChooseFolder();
+        if (folder is null)
+        {
+            MessageBox.Show(this, "삭제할 폴더를 선택하십시오.", "세션 관리자");
+            return;
+        }
+
+        var plan = FolderDeleteFlow.Confirm(this, _store, folder);
+        if (plan is null) return;
+        _store.DeleteFolder(plan.Folder, plan.MoveTo, plan.DeleteSessions);
+        SessionsChanged = true;
+        Reload();
+    }
+
+    private string? ChooseFolder()
+    {
+        var folders = _store.ListFolders();
+        if (folders.Count == 0) return null;
+        var dialog = new Window
+        {
+            Title = "폴더 삭제",
+            Width = 360,
+            Height = 160,
+            Owner = this,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ResizeMode = ResizeMode.NoResize
+        };
+        var combo = new System.Windows.Controls.ComboBox { Margin = new Thickness(16), IsEditable = false };
+        System.Windows.Automation.AutomationProperties.SetName(combo, "삭제할 폴더");
+        foreach (var folder in folders) combo.Items.Add(folder);
+        combo.SelectedIndex = 0;
+        var ok = new System.Windows.Controls.Button { Content = "확인", Width = 80, Margin = new Thickness(16), IsDefault = true };
+        string? result = null;
+        ok.Click += (_, _) => { result = combo.SelectedItem as string; dialog.DialogResult = true; };
+        var panel = new DockPanel();
+        DockPanel.SetDock(ok, Dock.Bottom);
+        panel.Children.Add(ok);
+        panel.Children.Add(combo);
+        dialog.Content = panel;
+        return dialog.ShowDialog() == true ? result : null;
+    }
+
     private void MoveSession_Click(object sender, RoutedEventArgs e)
     {
         if (SessionList.SelectedItem is not ManagerSessionItem item)

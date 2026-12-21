@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 
 namespace Ncurity.Terminal.App;
@@ -7,6 +8,7 @@ namespace Ncurity.Terminal.App;
 public partial class SettingsWindow : Window
 {
     private bool _ready;
+    private string? _capturingAction;
 
     public SettingsWindow()
     {
@@ -14,6 +16,12 @@ public partial class SettingsWindow : Window
         RefreshChromeText();
         SelectTerminalTheme();
         RefreshTerminalPreview();
+        ReloadShortcuts();
+        ShortcutList.SelectionChanged += (_, _) =>
+        {
+            if (ShortcutList.SelectedItem is ShortcutRow row)
+                _capturingAction = row.Id;
+        };
         _ready = true;
     }
 
@@ -36,6 +44,44 @@ public partial class SettingsWindow : Window
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+    private void ResetShortcuts_Click(object sender, RoutedEventArgs e)
+    {
+        ShortcutMap.Reset();
+        _capturingAction = null;
+        ReloadShortcuts();
+    }
+
+    private void Settings_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (_capturingAction is null) return;
+        var chord = ShortcutMap.Format(e);
+        if (chord is null) return;
+        e.Handled = true;
+        foreach (var action in ShortcutMap.Actions)
+        {
+            if (action.Id != _capturingAction &&
+                string.Equals(ShortcutMap.ChordFor(action.Id), chord, StringComparison.OrdinalIgnoreCase))
+            {
+                MessageBox.Show(this, "같은 단축키를 다른 동작에 쓸 수 없습니다.", "단축키");
+                return;
+            }
+        }
+        ShortcutMap.Save(_capturingAction, chord);
+        ReloadShortcuts();
+    }
+
+    private void ReloadShortcuts()
+    {
+        ShortcutList.ItemsSource = ShortcutMap.Actions
+            .Select(action => new ShortcutRow(action.Id, action.Title + "    " + ShortcutMap.Display(ShortcutMap.ChordFor(action.Id))))
+            .ToList();
+    }
+
+    private sealed record ShortcutRow(string Id, string Title)
+    {
+        public override string ToString() => Title;
+    }
 
     private void RefreshChromeText()
     {
