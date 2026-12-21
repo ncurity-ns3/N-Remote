@@ -1,0 +1,377 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.Wpf;
+
+namespace Ncurity.Terminal.App;
+
+internal partial class SessionPaneView : UserControl
+{
+    public const string DragFormat = "NcurityTab";
+
+    private readonly List<PaneTab> _tabs = [];
+    private Point _dragStart;
+    private string? _dragTabId;
+    private bool _dragging;
+
+    public SessionPaneView()
+    {
+        InitializeComponent();
+        PaneId = Guid.NewGuid().ToString("N");
+    }
+
+    public string PaneId { get; }
+    public WebView2 TerminalView => Terminal;
+    public ContentControl SftpSurface => SftpHost;
+    public ContentControl RdpSurface => RdpHost;
+    public bool TerminalReady { get; set; }
+    public IReadOnlyList<PaneTab> Tabs => _tabs;
+    public PaneTab? ActiveTab => _tabs.FirstOrDefault(t => t.IsActive);
+    public ILiveTerminalSession? ActiveSession => ActiveTab?.Session;
+    public string CommandText => CommandBox.Text;
+
+    public event EventHandler? PaneFocused;
+    public event EventHandler? AddTabRequested;
+    public event EventHandler<string>? TabActivated;
+    public event EventHandler<string>? TabCloseRequested;
+    public event EventHandler? CommandRequested;
+    public event EventHandler<TabDropInfo>? TabDropped;
+
+    public PaneTab AddStartTab()
+    {
+        var tab = new PaneTab { Id = "start-" + Guid.NewGuid().ToString("N"), Title = "시작" };
+        _tabs.Add(tab);
+        Select(tab.Id);
+        return tab;
+    }
+
+    public void AddSessionTab(ILiveTerminalSession session)
+    {
+        var existing = _tabs.FirstOrDefault(t => t.Session?.Id == session.Id);
+        if (existing is not null)
+        {
+            Select(existing.Id);
+            return;
+        }
+        _tabs.Add(new PaneTab { Id = session.Id, Title = session.Title, Session = session });
+        Select(session.Id);
+    }
+
+    public void BindActiveStartTab(ILiveTerminalSession session)
+    {
+        var active = ActiveTab;
+        if (active is null || active.Session is not null)
+        {
+            AddSessionTab(session);
+            return;
+        }
+        active.Id = session.Id;
+        active.Title = session.Title;
+        active.Session = session;
+        Select(session.Id);
+    }
+
+    public bool Contains(string tabId) => _tabs.Any(t => t.Id == tabId);
+
+    public bool Contains(ILiveTerminalSession session) => _tabs.Any(t => t.Session?.Id == session.Id);
+
+    public PaneTab? FindTab(string tabId) => _tabs.FirstOrDefault(t => t.Id == tabId);
+
+    public PaneTab? TakeTab(string tabId)
+    {
+        var tab = FindTab(tabId);
+        if (tab is null) return null;
+        _tabs.Remove(tab);
+        if (tab.IsActive)
+        {
+            tab.IsActive = false;
+            var next = _tabs.LastOrDefault();
+            if (next is not null) Select(next.Id);
+            else RefreshTabs();
+        }
+        else RefreshTabs();
+        return tab;
+    }
+
+    public void InsertTab(PaneTab tab)
+    {
+        if (_tabs.Any(t => t.Id == tab.Id)) return;
+        _tabs.Add(tab);
+        Select(tab.Id);
+    }
+
+    public void Select(string tabId)
+    {
+        foreach (var tab in _tabs) tab.IsActive = tab.Id == tabId;
+        RefreshTabs();
+        if (ActiveTab?.Session is null) ShowStart();
+    }
+
+    public void ShowStart()
+    {
+        StartSurface.Visibility = Visibility.Visible;
+        Terminal.Visibility = Visibility.Collapsed;
+        SftpHost.Visibility = Visibility.Collapsed;
+        RdpHost.Visibility = Visibility.Collapsed;
+        SftpHost.Content = null;
+        RdpHost.Content = null;
+    }
+
+    public void ShowTerminal()
+    {
+        StartSurface.Visibility = Visibility.Collapsed;
+        Terminal.Visibility = Visibility.Visible;
+        SftpHost.Visibility = Visibility.Collapsed;
+        RdpHost.Visibility = Visibility.Collapsed;
+        SftpHost.Content = null;
+        RdpHost.Content = null;
+    }
+
+    public void ShowSftp(object pane)
+    {
+        StartSurface.Visibility = Visibility.Collapsed;
+        Terminal.Visibility = Visibility.Collapsed;
+        RdpHost.Visibility = Visibility.Collapsed;
+        RdpHost.Content = null;
+        SftpHost.Content = pane;
+        SftpHost.Visibility = Visibility.Visible;
+    }
+
+    public void ShowRdp(object pane)
+    {
+        StartSurface.Visibility = Visibility.Collapsed;
+        Terminal.Visibility = Visibility.Collapsed;
+        SftpHost.Visibility = Visibility.Collapsed;
+        SftpHost.Content = null;
+        RdpHost.Content = pane;
+        RdpHost.Visibility = Visibility.Visible;
+    }
+
+    public void ApplyChrome(Brush background, System.Drawing.Color drawing)
+    {
+        Background = background;
+        StartSurface.Background = background;
+        Terminal.DefaultBackgroundColor = drawing;
+    }
+
+    public async Task EnsureTerminalAsync(CoreWebView2Environment env, EventHandler<CoreWebView2WebMessageReceivedEventArgs> onMessage, KeyEventHandler onKey)
+    {
+        if (Terminal.CoreWebView2 is not null) return;
+        await Terminal.EnsureCoreWebView2Async(env);
+        if (Terminal.CoreWebView2 is null) return;
+        Terminal.CoreWebView2.Settings.AreDefaultContextMenusEnabled = true;
+        Terminal.CoreWebView2.Settings.AreDevToolsEnabled = false;
+        Terminal.CoreWebView2.Settings.AreBrowserAcceleratorKeysEnabled = false;
+        Terminal.CoreWebView2.SetVirtualHostNameToFolderMapping(
+            "ncurity.terminal",
+            AppPaths.TerminalAssetDirectory,
+            CoreWebView2HostResourceAccessKind.Allow);
+        Terminal.CoreWebView2.WebMessageReceived += onMessage;
+        Terminal.CoreWebView2.Navigate("https://ncurity.terminal/terminal.html");
+        Terminal.KeyDown += onKey;
+    }
+
+    public void FocusCommand()
+    {
+        CommandBox.Focus();
+        CommandBox.SelectAll();
+    }
+
+    private void RefreshTabs()
+    {
+        TabStrip.Children.Clear();
+        foreach (var tab in _tabs)
+        {
+            var close = new Button
+            {
+                Tag = tab.Id,
+                Style = (Style)FindResource("TabCloseButton"),
+                Visibility = tab.IsActive ? Visibility.Visible : Visibility.Collapsed,
+                ToolTip = "탭 닫기",
+                Content = new System.Windows.Shapes.Path
+                {
+                    Data = (Geometry)FindResource("IconClose"),
+                    Style = (Style)FindResource("StrokeIcon"),
+                    Width = 10,
+                    Height = 10
+                }
+            };
+            close.Click += (_, e) =>
+            {
+                e.Handled = true;
+                TabCloseRequested?.Invoke(this, tab.Id);
+            };
+
+            var title = new TextBlock
+            {
+                Text = tab.Title,
+                VerticalAlignment = VerticalAlignment.Center,
+                Foreground = (Brush)FindResource("TabBarTextBrush"),
+                FontWeight = tab.IsActive ? FontWeights.SemiBold : FontWeights.Normal,
+                Margin = new Thickness(0, 0, 8, 0)
+            };
+
+            var row = new DockPanel();
+            DockPanel.SetDock(close, Dock.Right);
+            row.Children.Add(close);
+            row.Children.Add(title);
+
+            var border = new Border
+            {
+                Tag = tab.Id,
+                Background = (Brush)FindResource(tab.IsActive ? "TabGrayActiveBrush" : "TabGrayBrush"),
+                BorderBrush = (Brush)FindResource(tab.IsActive ? "TabBarTextBrush" : "TabGrayBrush"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Margin = new Thickness(0, 0, 8, 0),
+                Padding = new Thickness(10, 5, 8, 5),
+                Cursor = Cursors.Hand,
+                Child = row
+            };
+            border.MouseLeftButtonDown += Tab_MouseLeftButtonDown;
+            border.MouseMove += Tab_MouseMove;
+            border.MouseLeftButtonUp += Tab_MouseLeftButtonUp;
+            TabStrip.Children.Add(border);
+        }
+    }
+
+    private void Tab_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: string id }) return;
+        if (e.OriginalSource is DependencyObject source && FindButton(source) is not null) return;
+        _dragStart = e.GetPosition(null);
+        _dragTabId = id;
+        _dragging = false;
+        PaneFocused?.Invoke(this, EventArgs.Empty);
+        TabActivated?.Invoke(this, id);
+    }
+
+    private void Tab_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (_dragTabId is null || e.LeftButton != MouseButtonState.Pressed || _dragging) return;
+        var pos = e.GetPosition(null);
+        if (Math.Abs(pos.X - _dragStart.X) < 8 && Math.Abs(pos.Y - _dragStart.Y) < 8) return;
+        _dragging = true;
+        var id = _dragTabId;
+        _dragTabId = null;
+        DragDrop.DoDragDrop(this, new DataObject(DragFormat, id), DragDropEffects.Move);
+        _dragging = false;
+    }
+
+    private void Tab_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        _dragTabId = null;
+    }
+
+    private void Pane_PreviewMouseDown(object sender, MouseButtonEventArgs e) => PaneFocused?.Invoke(this, EventArgs.Empty);
+
+    private void AddTab_Click(object sender, RoutedEventArgs e)
+    {
+        PaneFocused?.Invoke(this, EventArgs.Empty);
+        AddTabRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void RunCommand_Click(object sender, RoutedEventArgs e)
+    {
+        PaneFocused?.Invoke(this, EventArgs.Empty);
+        CommandRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void CommandBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        PaneFocused?.Invoke(this, EventArgs.Empty);
+        CommandRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void Pane_DragOver(object sender, DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(DragFormat))
+        {
+            e.Effects = DragDropEffects.None;
+            return;
+        }
+        e.Effects = DragDropEffects.Move;
+        e.Handled = true;
+        ShowDropHint(ZoneAt(e.GetPosition(this)));
+    }
+
+    private void Pane_DragLeave(object sender, DragEventArgs e) => DropHint.Visibility = Visibility.Collapsed;
+
+    private void Pane_Drop(object sender, DragEventArgs e)
+    {
+        DropHint.Visibility = Visibility.Collapsed;
+        if (e.Data.GetData(DragFormat) is not string tabId) return;
+        e.Handled = true;
+        PaneFocused?.Invoke(this, EventArgs.Empty);
+        TabDropped?.Invoke(this, new TabDropInfo { TabId = tabId, Zone = ZoneAt(e.GetPosition(this)) });
+    }
+
+    private string ZoneAt(Point point)
+    {
+        var width = Math.Max(ActualWidth, 1);
+        var height = Math.Max(ActualHeight, 1);
+        if (point.Y <= TabBar.ActualHeight + 8) return "center";
+        if (point.X < width * 0.22) return "left";
+        if (point.X > width * 0.78) return "right";
+        if (point.Y < height * 0.22) return "top";
+        if (point.Y > height * 0.78) return "bottom";
+        return "center";
+    }
+
+    private void ShowDropHint(string zone)
+    {
+        DropHint.Visibility = Visibility.Visible;
+        DropHint.HorizontalAlignment = HorizontalAlignment.Stretch;
+        DropHint.VerticalAlignment = VerticalAlignment.Stretch;
+        DropHint.Width = double.NaN;
+        DropHint.Height = double.NaN;
+        DropHint.Margin = new Thickness(0);
+        switch (zone)
+        {
+            case "left":
+                DropHint.HorizontalAlignment = HorizontalAlignment.Left;
+                DropHint.Width = Math.Max(40, ActualWidth * 0.5);
+                break;
+            case "right":
+                DropHint.HorizontalAlignment = HorizontalAlignment.Right;
+                DropHint.Width = Math.Max(40, ActualWidth * 0.5);
+                break;
+            case "top":
+                DropHint.VerticalAlignment = VerticalAlignment.Top;
+                DropHint.Height = Math.Max(40, ActualHeight * 0.5);
+                break;
+            case "bottom":
+                DropHint.VerticalAlignment = VerticalAlignment.Bottom;
+                DropHint.Height = Math.Max(40, ActualHeight * 0.5);
+                break;
+        }
+    }
+
+    private static Button? FindButton(DependencyObject? current)
+    {
+        while (current is not null)
+        {
+            if (current is Button button) return button;
+            current = VisualTreeHelper.GetParent(current);
+        }
+        return null;
+    }
+}
+
+internal sealed class PaneTab
+{
+    public required string Id { get; set; }
+    public required string Title { get; set; }
+    public ILiveTerminalSession? Session { get; set; }
+    public bool IsActive { get; set; }
+}
+
+public sealed class TabDropInfo
+{
+    public required string TabId { get; init; }
+    public required string Zone { get; init; }
+}

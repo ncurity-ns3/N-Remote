@@ -44,6 +44,8 @@ public partial class RdpPane : System.Windows.Controls.UserControl
         _username = username;
         Host.Child = _panel;
         Loaded += (_, _) => Dispatcher.BeginInvoke(Start, DispatcherPriority.ApplicationIdle);
+        SizeChanged += (_, _) => FitRemoteDisplay();
+        _panel.SizeChanged += (_, _) => FitRemoteDisplay();
         _timeout.Tick += (_, _) => OnTimeout();
         StatusText.Text = "RDP  " + host + ":" + port + "  자격 증명은 이 창 안에서 입력합니다.";
     }
@@ -91,6 +93,7 @@ public partial class RdpPane : System.Windows.Controls.UserControl
             }
             TrySetPort(ocx, _port);
             TrySetDesktopSize(ocx);
+            TryEnableSmartSizing(ocx);
             TryEnableNla(ocx);
             try { ocx.ColorDepth = 32; } catch { }
             ocx.Connect();
@@ -114,6 +117,7 @@ public partial class RdpPane : System.Windows.Controls.UserControl
                     if (state == 1)
                     {
                         poll.Stop();
+                        FitRemoteDisplay();
                         Finish(true, "RDP 연결됨  " + _host + ":" + _port);
                     }
                     else
@@ -269,7 +273,40 @@ public partial class RdpPane : System.Windows.Controls.UserControl
         var height = Math.Max(600, _panel.ClientSize.Height);
         try { ocx.DesktopWidth = width; } catch { }
         try { ocx.DesktopHeight = height; } catch { }
+    }
+
+    private static void TryEnableSmartSizing(dynamic ocx)
+    {
         try { ocx.AdvancedSettings9.SmartSizing = true; } catch { }
+        try { ocx.AdvancedSettings8.SmartSizing = true; } catch { }
+        try { ocx.AdvancedSettings7.SmartSizing = true; } catch { }
+        try { ocx.AdvancedSettings2.SmartSizing = true; } catch { }
+    }
+
+    private void FitRemoteDisplay()
+    {
+        try
+        {
+            dynamic? ocx = _ax?.GetOcx();
+            if (ocx is null) return;
+            TryEnableSmartSizing(ocx);
+            var width = Math.Max(640, _panel.ClientSize.Width);
+            var height = Math.Max(480, _panel.ClientSize.Height);
+            if (width < 200 || height < 200) return;
+            try { ocx.DesktopWidth = width; } catch { }
+            try { ocx.DesktopHeight = height; } catch { }
+            if ((int)ocx.Connected != 1) return;
+            try
+            {
+                ocx.UpdateSessionDisplaySettings((uint)width, (uint)height, (uint)width, (uint)height, 0u, 100u, 100u);
+            }
+            catch
+            {
+            }
+        }
+        catch
+        {
+        }
     }
 
     private static void TrySetPort(dynamic ocx, int port)
