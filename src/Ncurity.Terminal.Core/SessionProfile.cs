@@ -3,7 +3,9 @@ namespace Ncurity.Terminal;
 public enum SessionAuthMethod
 {
     Password = 0,
-    PublicKey = 1
+    PublicKey = 1,
+    KeyboardInteractive = 2,
+    KeyboardInteractiveThenPassword = 3
 }
 
 /// <summary>
@@ -17,7 +19,7 @@ public sealed class SessionProfile
     public required string Host { get; init; }
     public int Port { get; init; } = 22;
     public required string Username { get; init; }
-    public SessionAuthMethod AuthMethod { get; init; } = SessionAuthMethod.Password;
+    public SessionAuthMethod AuthMethod { get; init; } = SessionAuthMethod.KeyboardInteractiveThenPassword;
     public string? PrivateKeyPath { get; init; }
     public DateTimeOffset CreatedUtc { get; init; }
     public DateTimeOffset UpdatedUtc { get; init; }

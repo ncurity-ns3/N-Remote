@@ -15,6 +15,6 @@
   <SolidColorBrush x:Key="NavBackgroundBrush" Color="#F7F9FA" />
   <SolidColorBrush x:Key="NavTextBrush" Color="#1B2830" />
   <SolidColorBrush x:Key="NavMutedBrush" Color="#5C6B73" />
-  <SolidColorBrush x:Key="TerminalBackgroundBrush" Color="#F4F7F8" />
+  <SolidColorBrush x:Key="TerminalBackgroundBrush" Color="#F7F9FA" />
   <SolidColorBrush x:Key="TerminalTextBrush" Color="#1B2830" />
 </ResourceDictionary>

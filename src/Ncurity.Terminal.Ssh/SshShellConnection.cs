@@ -10,6 +10,8 @@ public sealed class SshConnectRequest
     public string? Password { get; init; }
     public string? TrustedFingerprintSha256 { get; init; }
     public bool AcceptUnknownHostKey { get; init; }
+    public Func<KeyboardInteractiveChallenge, Task<IReadOnlyList<string>?>>? AskKeyboardInteractive { get; init; }
+    public Func<Task<string?>>? AskPassword { get; init; }
 }
 
 public sealed class SshShellConnection : IAsyncDisposable
@@ -32,19 +34,7 @@ public sealed class SshShellConnection : IAsyncDisposable
         string? seenFingerprint = null;
         Exception? hostFailure = null;
 
-        var credentials = new List<Credential>();
-        if (session.AuthMethod == SessionAuthMethod.PublicKey)
-        {
-            if (string.IsNullOrWhiteSpace(session.PrivateKeyPath))
-                throw new InvalidOperationException("Public-key session has no private key path.");
-            credentials.Add(new PrivateKeyCredential(session.PrivateKeyPath));
-        }
-        else
-        {
-            if (string.IsNullOrEmpty(request.Password))
-                throw new InvalidOperationException("Password was not supplied for this connection.");
-            credentials.Add(new PasswordCredential(request.Password));
-        }
+        var credentials = BuildCredentials(request);
 
         var settings = new SshClientSettings($"{session.Username}@{session.Host}:{session.Port}")
         {
@@ -92,6 +82,68 @@ public sealed class SshShellConnection : IAsyncDisposable
         }
 
         return new SshShellConnection(client, seenFingerprint);
+    }
+
+    private static List<Credential> BuildCredentials(SshConnectRequest request)
+    {
+        var session = request.Session;
+        var credentials = new List<Credential>();
+        switch (session.AuthMethod)
+        {
+            case SessionAuthMethod.PublicKey:
+                if (string.IsNullOrWhiteSpace(session.PrivateKeyPath))
+                    throw new InvalidOperationException("Public-key session has no private key path.");
+                credentials.Add(new PrivateKeyCredential(session.PrivateKeyPath));
+                break;
+            case SessionAuthMethod.KeyboardInteractive:
+                credentials.Add(CreateKeyboardInteractiveCredential(request));
+                break;
+            case SessionAuthMethod.Password:
+                credentials.Add(CreatePasswordCredential(request));
+                break;
+            default:
+                credentials.Add(CreateKeyboardInteractiveCredential(request));
+                credentials.Add(CreatePasswordCredential(request));
+                break;
+        }
+        return credentials;
+    }
+
+    private static KeyboardInteractiveCredential CreateKeyboardInteractiveCredential(SshConnectRequest request)
+    {
+        return new KeyboardInteractiveCredential(async (context, ct) =>
+        {
+            if (request.AskKeyboardInteractive is null)
+                return null;
+
+            var challenge = new KeyboardInteractiveChallenge
+            {
+                Name = context.Name,
+                Instruction = context.Instruction,
+                Fields = context.Prompts.Select(p => new KeyboardInteractiveField
+                {
+                    Prompt = p.Request,
+                    Echo = p.Echo
+                }).ToList()
+            };
+            var answers = await request.AskKeyboardInteractive(challenge).ConfigureAwait(false);
+            return answers;
+        });
+    }
+
+    private static PasswordCredential CreatePasswordCredential(SshConnectRequest request)
+    {
+        if (!string.IsNullOrEmpty(request.Password))
+            return new PasswordCredential(request.Password);
+
+        if (request.AskPassword is null)
+            throw new InvalidOperationException("Password was not supplied for this connection.");
+
+        return new PasswordCredential(async (context, ct) =>
+        {
+            if (context.Attempt > 1) return null;
+            return await request.AskPassword().ConfigureAwait(false);
+        });
     }
 
     public async Task OpenShellAsync(CancellationToken cancellationToken = default)

@@ -37,6 +37,7 @@
         <MenuItem Header="하이라이트 프로필" Click="HighlightMenu_Click" />
         <MenuItem Header="세션 관리자" Click="SessionManagerMenu_Click" />
         <MenuItem x:Name="SftpMenuItem" Header="SFTP" Click="SftpButton_Click" IsEnabled="False" />
+        <MenuItem x:Name="BroadcastMenuItem" Header="브로드캐스트" Click="BroadcastMenu_Click" />
         <Separator />
         <MenuItem Header="옵션" Click="SettingsMenu_Click" />
       </MenuItem>
@@ -69,11 +70,25 @@
         <Button x:Name="SftpButton" Style="{StaticResource ToolbarIconButton}" Click="SftpButton_Click" ToolTip="SFTP" AutomationProperties.Name="SFTP" IsEnabled="False">
           <TextBlock Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" FontSize="15" />
         </Button>
+        <Button x:Name="BroadcastButton" Style="{StaticResource ToolbarIconButton}" Click="BroadcastMenu_Click" ToolTip="브로드캐스트" AutomationProperties.Name="브로드캐스트">
+          <TextBlock Text="&#xE8F2;" FontFamily="Segoe MDL2 Assets" FontSize="15" />
+        </Button>
         <Border Width="1" Background="{DynamicResource UiBorderBrush}" Margin="8,4,10,4" />
         <Button Style="{StaticResource ToolbarIconButton}" Click="SettingsMenu_Click" ToolTip="옵션" AutomationProperties.Name="옵션">
           <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="15" />
         </Button>
       </StackPanel>
+    </Border>
+
+    <Border x:Name="BroadcastBar" DockPanel.Dock="Top" Visibility="Collapsed" Background="{DynamicResource UiElevatedBrush}" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="0,0,0,1" Padding="12,8">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Content="끄기" Click="BroadcastOff_Click" AutomationProperties.Name="브로드캐스트 끄기" />
+        <Button DockPanel.Dock="Right" Content="보내기" Style="{DynamicResource PrimaryButton}" Click="BroadcastSend_Click" AutomationProperties.Name="브로드캐스트 보내기" />
+        <StackPanel>
+          <TextBlock x:Name="BroadcastTargetsText" Text="브로드캐스트 대상 없음" Foreground="{DynamicResource UiTextBrush}" TextWrapping="Wrap" AutomationProperties.Name="브로드캐스트 대상" />
+          <TextBox x:Name="BroadcastCommandBox" Margin="0,6,8,0" AutomationProperties.Name="브로드캐스트 명령" KeyDown="BroadcastCommand_KeyDown" />
+        </StackPanel>
+      </DockPanel>
     </Border>
 
     <Border x:Name="StatusBar" DockPanel.Dock="Bottom" Background="{DynamicResource UiPanelBrush}" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="0,1,0,0" Padding="14,6">
@@ -96,7 +111,15 @@
           <TreeView x:Name="SessionTree"
                     AutomationProperties.Name="세션 트리"
                     SelectedItemChanged="SessionTree_SelectedItemChanged"
-                    MouseDoubleClick="SessionTree_MouseDoubleClick">
+                    MouseDoubleClick="SessionTree_MouseDoubleClick"
+                    PreviewMouseRightButtonDown="SessionTree_PreviewMouseRightButtonDown">
+            <TreeView.ContextMenu>
+              <ContextMenu>
+                <MenuItem Header="새 폴더" Click="NewFolder_Click" AutomationProperties.Name="새 폴더" />
+                <MenuItem Header="폴더 이름 바꾸기" Click="RenameFolder_Click" AutomationProperties.Name="폴더 이름 바꾸기" />
+                <MenuItem Header="세션 이동" Click="MoveSession_Click" AutomationProperties.Name="세션 이동" />
+              </ContextMenu>
+            </TreeView.ContextMenu>
             <TreeView.ItemTemplate>
               <HierarchicalDataTemplate ItemsSource="{Binding Children}">
                 <StackPanel Margin="0,1">
@@ -119,18 +142,41 @@
                     ResizeDirection="Columns"
                     AutomationProperties.Name="세션 창 크기" />
 
-      <Border x:Name="TerminalHost" Grid.Column="2" Background="{DynamicResource TerminalBackgroundBrush}" Padding="0">
-        <Grid>
-          <wv2:WebView2 x:Name="TerminalView"
-                        AutomationProperties.Name="SSH 터미널" />
-          <TextBlock x:Name="TerminalPlaceholder"
-                     Text="세션을 선택한 뒤 연결을 누르십시오."
-                     Foreground="{DynamicResource TerminalTextBrush}"
-                     HorizontalAlignment="Center"
-                     VerticalAlignment="Center"
-                     IsHitTestVisible="False" />
-        </Grid>
-      </Border>
+      <DockPanel Grid.Column="2">
+        <Border x:Name="SessionTabBar" DockPanel.Dock="Top" Visibility="Collapsed" Background="{DynamicResource UiPanelBrush}" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="0,0,0,1" Padding="8,6">
+          <ItemsControl x:Name="SessionTabList" AutomationProperties.Name="연결된 세션 탭">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Button Content="{Binding Title}" Tag="{Binding Id}" Click="SessionTab_Click" Margin="0,0,6,0" AutomationProperties.Name="{Binding Title}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+
+        <Border x:Name="TerminalHost" Background="{DynamicResource TerminalBackgroundBrush}" Padding="0">
+          <Grid>
+            <wv2:WebView2 x:Name="TerminalView"
+                          AutomationProperties.Name="SSH 터미널" />
+            <Border x:Name="StartPage" Background="{DynamicResource TerminalBackgroundBrush}" Padding="36">
+              <StackPanel VerticalAlignment="Center" MaxWidth="640" HorizontalAlignment="Left">
+                <TextBlock Text="시작" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource TerminalTextBrush}" />
+                <TextBlock Text="세션을 선택해 연결하거나, ssh / sftp 명령을 입력하십시오. 시작 시 자동 연결하지 않습니다."
+                           Margin="0,8,0,16" TextWrapping="Wrap" Foreground="{DynamicResource UiMutedBrush}" />
+                <TextBlock Text="예: ssh ncuritytest@127.0.0.1 -p 2222" Foreground="{DynamicResource UiMutedBrush}" Margin="0,0,0,8" />
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Content="실행" Style="{DynamicResource PrimaryButton}" Click="StartCommandRun_Click" Margin="8,0,0,0" AutomationProperties.Name="시작 명령 실행" />
+                  <TextBox x:Name="StartCommandBox" AutomationProperties.Name="시작 명령" KeyDown="StartCommand_KeyDown" />
+                </DockPanel>
+              </StackPanel>
+            </Border>
+          </Grid>
+        </Border>
+      </DockPanel>
     </Grid>
   </DockPanel>
 </Window>

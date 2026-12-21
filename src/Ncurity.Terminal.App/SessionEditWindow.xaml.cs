@@ -27,7 +27,7 @@ public partial class SessionEditWindow : Window
             PortBox.Text = "22";
             UsernameBox.Text = "";
             KeyPathBox.Text = "";
-            AuthBox.SelectedIndex = 0;
+            SelectAuth(SessionAuthMethod.KeyboardInteractiveThenPassword);
         }
         else
         {
@@ -37,7 +37,7 @@ public partial class SessionEditWindow : Window
             PortBox.Text = existing.Port.ToString();
             UsernameBox.Text = existing.Username;
             KeyPathBox.Text = existing.PrivateKeyPath ?? "";
-            AuthBox.SelectedIndex = existing.AuthMethod == SessionAuthMethod.Password ? 1 : 0;
+            SelectAuth(existing.AuthMethod);
         }
 
         ProtocolBox.SelectedIndex = 0;
@@ -49,16 +49,32 @@ public partial class SessionEditWindow : Window
 
     private void UpdateAuthPanels()
     {
-        var password = SelectedAuth() == SessionAuthMethod.Password;
-        KeyPanel.Visibility = password ? Visibility.Collapsed : Visibility.Visible;
-        PasswordHint.Visibility = password ? Visibility.Visible : Visibility.Collapsed;
+        var publicKey = SelectedAuth() == SessionAuthMethod.PublicKey;
+        KeyPanel.Visibility = publicKey ? Visibility.Visible : Visibility.Collapsed;
+        PasswordHint.Visibility = publicKey ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void SelectAuth(SessionAuthMethod method)
+    {
+        foreach (ComboBoxItem item in AuthBox.Items)
+        {
+            if (item.Tag as string == method.ToString())
+            {
+                AuthBox.SelectedItem = item;
+                return;
+            }
+        }
+        AuthBox.SelectedIndex = 0;
     }
 
     private SessionAuthMethod SelectedAuth()
     {
-        if (AuthBox.SelectedItem is ComboBoxItem item && item.Tag is string tag && tag == "Password")
-            return SessionAuthMethod.Password;
-        return SessionAuthMethod.PublicKey;
+        if (AuthBox.SelectedItem is ComboBoxItem item && item.Tag is string tag &&
+            Enum.TryParse<SessionAuthMethod>(tag, out var method))
+        {
+            return method;
+        }
+        return SessionAuthMethod.KeyboardInteractiveThenPassword;
     }
 
     private void BrowseKey_Click(object sender, RoutedEventArgs e)

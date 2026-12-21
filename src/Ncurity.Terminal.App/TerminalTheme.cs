@@ -44,15 +44,15 @@ internal sealed class TerminalPalette
 
 internal static class TerminalTheme
 {
-    public static TerminalThemeMode Mode { get; private set; } = TerminalThemeMode.Dark;
+    public static TerminalThemeMode Mode { get; private set; } = TerminalThemeMode.FollowChrome;
 
     public static readonly TerminalPalette Light = new()
     {
         Name = "NCURITY Light",
-        Background = "#F4F7F8",
+        Background = "#F7F9FA",
         Foreground = "#1B2830",
         Cursor = "#0F6E78",
-        CursorAccent = "#F4F7F8",
+        CursorAccent = "#F7F9FA",
         SelectionBackground = "#C5E0E4",
         Black = "#1B2830",
         Red = "#B42318",

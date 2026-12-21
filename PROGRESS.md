@@ -325,3 +325,29 @@ WPF UI는 아직 빌드되지 않았다. 동작하지 않는 화면은 만들지
 | UI-30 | 한국어 IME / 복사 붙여넣기 | NOT TESTED | 이번에도 IME와 클립보드 실측 없음 |
 
 스크린샷: 프로젝트 저장소 `media/wpf-dark-nav-terminal.png`. 창은 열어 두었다.
+
+## 15. NCURITY 테마, 폴더, 인증, 시작 명령, 브로드캐스트
+
+- 일자: 2026-12-21
+- 브랜치: `cursor/phase-1-wpf-e787` (로컬, Push 없음)
+- 요구사항은 줄이지 않았다. `192.168.42.5`에는 연결하지 않았다.
+- 연결 검증은 로컬 `127.0.0.1:2222`만 사용했다.
+- 창은 열어 두었다. pid `37924`, 제목 `NCURITY Terminal`.
+
+| ID | 항목 | 결과 | 근거 |
+| --- | --- | --- | --- |
+| UI-31 | 밝은 NCURITY 크롬과 터미널 맞춤 | PASS | 시스템 밝은 테마에서 탐색 창·터미널 `247,249,250`, 도구 모음 `255,255,255` |
+| UI-32 | 어두운 NCURITY 크롬과 터미널 맞춤 | PASS | 탐색 창 `20,25,30`, 터미널 `22,26,31` |
+| UI-33 | SJSONG Black 선택 가능 | PASS | 보기-터미널 테마에 SJSONG Black 항목이 있음. 이번 기본값은 앱과 맞춤 |
+| UI-34 | 폴더 만들기, 이름 바꾸기, 세션 이동 | PASS | `현장` 생성, `시험`을 `시험실`로 변경, `로컬 시험 2`를 `현장`으로 이동. 이후 `시험`으로 되돌림 |
+| UI-35 | Keyboard Interactive 후 비밀번호 | PASS | 로컬 서버가 KI 질의를 보냈고 `keyboard-interactive auth ok`. 세션 인증 `KeyboardInteractiveThenPassword` |
+| UI-36 | 비밀번호 인증 | PASS | `로컬 비밀번호` 연결 후 `password auth ok`. SQLite에 password 열 없음 |
+| UI-37 | 공개키 인증 | PASS | `로컬 시험` 공개키 연결. Phase 1 `ssh-shell-publickey` PASS |
+| UI-38 | 시작 화면 ssh / sftp | PASS | `ssh ncuritytest@127.0.0.1 -p 2222` 연결. `sftp ...`는 같은 SSH에서 SFTP 창을 염 |
+| UI-39 | 시작 시 자동 연결 없음 | PASS | 재시작 후 `auto-connect=false`, 앱 소켓 없음 |
+| UI-40 | 브로드캐스트 기본 꺼짐, 대상 확인 후 전송 | PASS | 켜기 전 대상 막대 없음. 확인 창에 두 세션을 보여 준 뒤 `BROADCAST_OK`가 두 세션에 표시됨 |
+| UI-41 | SFTP 드래그 이동 | NOT TESTED | SFTP 창은 열렸으나 이번 드래그 이동은 다시 재지 않음 |
+| UI-42 | 한국어 IME / 복사 붙여넣기 | NOT TESTED | 이번에도 IME와 클립보드 실측 없음 |
+| UI-43 | MFA 장치, agent, jump, proxy, 포워딩, Serial, RDP, 분할, 설치 관리자 | NOT TESTED | 요구사항은 유지. 동작하지 않는 버튼은 넣지 않음 |
+
+스크린샷: `media/wpf-ncurity-light-final.png`, `media/wpf-ncurity-dark.png`, `media/wpf-folder-rename.png`, `media/wpf-folder-move.png`, `media/wpf-broadcast-targets.png`, `media/wpf-broadcast-confirm.png`, `media/wpf-broadcast-sent.png`, `media/wpf-start-ssh.png`, `media/wpf-ki-connected.png`, `media/wpf-start-sftp.png`.

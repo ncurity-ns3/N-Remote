@@ -2,8 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="세션 속성"
-        Width="500" Height="540"
-        MinWidth="460" MinHeight="500"
+        Width="500" Height="560"
+        MinWidth="460" MinHeight="520"
         ResizeMode="CanResize"
         WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False"
@@ -57,8 +57,10 @@
 
           <Label Grid.Row="6" Content="인증" VerticalAlignment="Center" />
           <ComboBox x:Name="AuthBox" Grid.Row="6" Grid.Column="1" AutomationProperties.Name="세션 인증" SelectionChanged="AuthBox_SelectionChanged">
-            <ComboBoxItem Content="공개키" Tag="PublicKey" />
+            <ComboBoxItem Content="Keyboard Interactive 후 비밀번호" Tag="KeyboardInteractiveThenPassword" />
+            <ComboBoxItem Content="Keyboard Interactive" Tag="KeyboardInteractive" />
             <ComboBoxItem Content="비밀번호" Tag="Password" />
+            <ComboBoxItem Content="공개키" Tag="PublicKey" />
           </ComboBox>
         </Grid>
 
@@ -71,7 +73,7 @@
         </StackPanel>
 
         <TextBlock x:Name="PasswordHint"
-                   Text="비밀번호 인증은 연결할 때만 입력합니다. 저장하지 않습니다."
+                   Text="Keyboard Interactive와 비밀번호는 연결할 때만 입력합니다. 기본 순서는 Keyboard Interactive 다음 비밀번호입니다. 저장하지 않습니다."
                    TextWrapping="Wrap" Foreground="{DynamicResource UiMutedBrush}" Visibility="Collapsed"
                    AutomationProperties.Name="비밀번호 안내" />
         <TextBlock x:Name="ErrorText" Foreground="#B42318" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.Name="세션 오류" />

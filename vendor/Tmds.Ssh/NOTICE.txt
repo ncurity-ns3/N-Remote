@@ -1,0 +1,7 @@
+Tmds.Ssh 0.90.1
+Copyright (c) 2020 Tom Deseyn
+MIT License. See LICENSE.
+
+NCURITY Terminal vendors this library so Shell and SFTP can share one authenticated transport.
+Keyboard-interactive authentication (RFC 4256) was added because the public 0.90.1 API does not provide that method.
+SSH cryptography is still performed by Tmds.Ssh.

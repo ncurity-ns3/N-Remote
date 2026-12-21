@@ -5,6 +5,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Ncurity.Terminal.Core\Ncurity.Terminal.Core.csproj" />
-    <PackageReference Include="Tmds.Ssh" Version="0.90.1" />
+    <ProjectReference Include="..\..\vendor\Tmds.Ssh\Tmds.Ssh.csproj" />
   </ItemGroup>
 </Project>

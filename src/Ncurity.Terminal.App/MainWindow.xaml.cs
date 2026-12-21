@@ -15,15 +15,16 @@ namespace Ncurity.Terminal.App;
 public partial class MainWindow : Window
 {
     private SqliteTerminalStore? _store;
-    private SshShellConnection? _connection;
-    private CancellationTokenSource? _readCts;
+    private readonly List<LiveSshSession> _liveSessions = [];
+    private LiveSshSession? _activeSession;
     private bool _terminalReady;
-    private readonly StringBuilder _outputLog = new();
     private double _sessionPaneWidth = 240;
     private bool _sessionPaneCollapsed;
     private SessionProfile? _selectedSession;
+    private SessionTreeNode? _selectedNode;
     private HighlightEngine? _highlightEngine;
     private SftpWindow? _sftpWindow;
+    private bool _broadcastOn;
 
     public MainWindow()
     {
@@ -142,7 +143,7 @@ public partial class MainWindow : Window
         var background = new System.Windows.Media.SolidColorBrush(palette.BackgroundColor);
         var foreground = new System.Windows.Media.SolidColorBrush(palette.ForegroundColor);
         TerminalHost.Background = background;
-        TerminalPlaceholder.Foreground = foreground;
+        StartPage.Background = background;
         TerminalView.DefaultBackgroundColor = System.Drawing.Color.FromArgb(
             palette.BackgroundColor.R,
             palette.BackgroundColor.G,
@@ -151,8 +152,13 @@ public partial class MainWindow : Window
 
     private async Task ApplyTerminalThemeAsync()
     {
-        if (TerminalView.CoreWebView2 is null) return;
+        if (TerminalView.CoreWebView2 is null)
+        {
+            WriteEvidence("theme-apply.txt", "webview-not-ready mode=" + TerminalTheme.Mode + " chromeLight=" + ThemeManager.IsChromeLight());
+            return;
+        }
         var palette = TerminalTheme.CurrentPalette();
+        WriteEvidence("theme-apply.txt", TerminalTheme.Mode + " " + palette.Name + " " + palette.Background + " chrome=" + ThemeManager.Mode + " chromeLight=" + ThemeManager.IsChromeLight());
         var payload = JsonSerializer.Serialize(new
         {
             background = palette.Background,
@@ -177,7 +183,8 @@ public partial class MainWindow : Window
             brightCyan = palette.BrightCyan,
             brightWhite = palette.BrightWhite
         });
-        await TerminalView.CoreWebView2.ExecuteScriptAsync($"window.ncuritySetTheme({payload})");
+        var result = await TerminalView.CoreWebView2.ExecuteScriptAsync($"window.ncuritySetTheme({payload})");
+        WriteEvidence("theme-apply-result.txt", result);
     }
 
     private void StatusBarMenu_Click(object sender, RoutedEventArgs e)
@@ -187,7 +194,89 @@ public partial class MainWindow : Window
 
     private void SessionTree_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
     {
-        _selectedSession = (e.NewValue as SessionTreeNode)?.Session;
+        _selectedNode = e.NewValue as SessionTreeNode;
+        _selectedSession = _selectedNode?.Session;
+    }
+
+    private void SessionTree_PreviewMouseRightButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        var source = e.OriginalSource as System.Windows.DependencyObject;
+        while (source is not null && source is not System.Windows.Controls.TreeViewItem)
+            source = System.Windows.Media.VisualTreeHelper.GetParent(source);
+        if (source is System.Windows.Controls.TreeViewItem item)
+            item.IsSelected = true;
+    }
+
+    private void NewFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (_store is null) return;
+        var name = PromptText(this, "새 폴더", "폴더 이름", "");
+        if (string.IsNullOrWhiteSpace(name)) return;
+        try
+        {
+            _store.SaveFolder(name.Trim());
+            ReloadSessions();
+            StatusText.Text = "폴더를 만들었습니다: " + name.Trim();
+            WriteEvidence("folder-create.txt", name.Trim());
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "폴더를 만들지 못했습니다: " + ex.Message;
+        }
+    }
+
+    private void RenameFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (_store is null) return;
+        var folder = SelectedFolderName();
+        if (folder is null)
+        {
+            StatusText.Text = "이름을 바꿀 폴더를 선택하십시오.";
+            return;
+        }
+        var name = PromptText(this, "폴더 이름 바꾸기", "새 이름", folder);
+        if (string.IsNullOrWhiteSpace(name)) return;
+        try
+        {
+            _store.RenameFolder(folder, name.Trim());
+            ReloadSessions();
+            StatusText.Text = "폴더 이름을 바꿨습니다: " + folder + " → " + name.Trim();
+            WriteEvidence("folder-rename.txt", folder + " -> " + name.Trim());
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "폴더 이름을 바꾸지 못했습니다: " + ex.Message;
+        }
+    }
+
+    private void MoveSession_Click(object sender, RoutedEventArgs e)
+    {
+        if (_store is null || _selectedSession is null)
+        {
+            StatusText.Text = "이동할 세션을 선택하십시오.";
+            return;
+        }
+        var folders = _store.ListFolders();
+        var name = PromptChoice(this, "세션 이동", "대상 폴더", folders, _selectedSession.Folder);
+        if (string.IsNullOrWhiteSpace(name)) return;
+        try
+        {
+            _store.MoveSessionToFolder(_selectedSession.Id, name.Trim());
+            ReloadSessions(_selectedSession.Id);
+            StatusText.Text = "세션을 옮겼습니다: " + name.Trim();
+            WriteEvidence("session-move.txt", _selectedSession.Id + " -> " + name.Trim());
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "세션을 옮기지 못했습니다: " + ex.Message;
+        }
+    }
+
+    private string? SelectedFolderName()
+    {
+        if (_selectedNode is null) return null;
+        if (_selectedNode.IsFolder) return _selectedNode.Title;
+        return _selectedNode.Session?.Folder;
     }
 
     private void SessionTree_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
@@ -318,13 +407,15 @@ public partial class MainWindow : Window
 
         _store = new SqliteTerminalStore(AppPaths.DatabasePath);
         EnsureLocalLabSession(_store);
+        PersistKnownFolders(_store);
         EnsureEjesProfile(_store);
         if (_store.ListHighlightProfiles().Any(p => p.Id == "ejes-original"))
             _highlightEngine = new HighlightEngine(_store.LoadHighlightProfile("ejes-original"));
         ReloadSessions();
         AssertNoPasswordColumn(_store);
 
-        StatusText.Text = "시작 시 자동 연결하지 않습니다. 세션을 선택한 뒤 연결하십시오.";
+        StatusText.Text = "시작 시 자동 연결하지 않습니다. 세션을 연결하거나 시작 화면에 ssh / sftp 명령을 입력하십시오.";
+        ShowStartPage(true);
         WriteEvidence("sessions.txt", string.Join(Environment.NewLine, _store.ListSessions().Select(s => s.Name + "  " + s.Username + "@" + s.Host + ":" + s.Port)));
 
         try
@@ -354,7 +445,7 @@ public partial class MainWindow : Window
 
     private async void Window_Closed(object? sender, EventArgs e)
     {
-        await DisconnectAsync();
+        await DisconnectAllAsync();
         _store?.Dispose();
     }
 
@@ -362,13 +453,20 @@ public partial class MainWindow : Window
     {
         if (_store is null) return;
         var sessions = _store.ListSessions();
-        var folders = sessions
-            .GroupBy(s => string.IsNullOrWhiteSpace(s.Folder) ? "기본" : s.Folder)
-            .OrderBy(g => g.Key, StringComparer.CurrentCulture)
-            .Select(g =>
+        var folderNames = _store.ListFolders().ToList();
+        foreach (var session in sessions)
+        {
+            var folder = string.IsNullOrWhiteSpace(session.Folder) ? "기본" : session.Folder;
+            if (!folderNames.Contains(folder, StringComparer.CurrentCulture)) folderNames.Add(folder);
+        }
+        var folders = folderNames
+            .OrderBy(name => name, StringComparer.CurrentCulture)
+            .Select(name =>
             {
-                var folder = new SessionTreeNode { Title = g.Key, IsFolder = true };
-                foreach (var session in g.OrderBy(s => s.Name, StringComparer.CurrentCulture))
+                var folder = new SessionTreeNode { Title = name, IsFolder = true };
+                foreach (var session in sessions
+                    .Where(s => string.Equals(string.IsNullOrWhiteSpace(s.Folder) ? "기본" : s.Folder, name, StringComparison.CurrentCulture))
+                    .OrderBy(s => s.Name, StringComparer.CurrentCulture))
                 {
                     folder.Children.Add(new SessionTreeNode
                     {
@@ -414,7 +512,29 @@ public partial class MainWindow : Window
     {
         var key = AppPaths.LabPrivateKeyPath;
         if (key is null) return;
-        if (store.ListSessions().Any(s => s.Id == "local-lab")) return;
+        if (store.ListSessions().Any(s => s.Id == "local-lab") &&
+            store.ListSessions().Any(s => s.Id == "local-lab-2")) return;
+        if (store.ListSessions().Any(s => s.Id == "local-lab"))
+        {
+            var existing = store.ListSessions().First(s => s.Id == "local-lab");
+            if (!store.ListSessions().Any(s => s.Id == "local-lab-2"))
+            {
+                store.SaveSession(new SessionProfile
+                {
+                    Id = "local-lab-2",
+                    Name = "로컬 시험 2",
+                    Folder = existing.Folder,
+                    Host = existing.Host,
+                    Port = existing.Port,
+                    Username = existing.Username,
+                    AuthMethod = SessionAuthMethod.PublicKey,
+                    PrivateKeyPath = existing.PrivateKeyPath,
+                    CreatedUtc = DateTimeOffset.UtcNow,
+                    UpdatedUtc = DateTimeOffset.UtcNow
+                });
+            }
+            return;
+        }
 
         var now = DateTimeOffset.UtcNow;
         store.SaveSession(new SessionProfile
@@ -430,6 +550,25 @@ public partial class MainWindow : Window
             CreatedUtc = now,
             UpdatedUtc = now
         });
+        store.SaveSession(new SessionProfile
+        {
+            Id = "local-lab-2",
+            Name = "로컬 시험 2",
+            Folder = "시험",
+            Host = LocalTestPolicy.Host,
+            Port = LocalTestPolicy.Port,
+            Username = "ncuritytest",
+            AuthMethod = SessionAuthMethod.PublicKey,
+            PrivateKeyPath = key,
+            CreatedUtc = now,
+            UpdatedUtc = now
+        });
+    }
+
+    private static void PersistKnownFolders(SqliteTerminalStore store)
+    {
+        foreach (var folder in store.ListFolders())
+            store.SaveFolder(folder);
     }
 
     private static void EnsureEjesProfile(SqliteTerminalStore store)
@@ -457,99 +596,125 @@ public partial class MainWindow : Window
 
     private async void ConnectButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_connection is not null) return;
         if (_selectedSession is null)
         {
             StatusText.Text = "연결할 세션을 선택하십시오.";
             return;
         }
 
-        var session = _selectedSession;
+        await ConnectSessionAsync(_selectedSession, openSftp: false);
+    }
+
+    private async Task ConnectSessionAsync(SessionProfile session, bool openSftp)
+    {
+        var existing = _liveSessions.FirstOrDefault(s => s.Profile.Id == session.Id);
+        if (existing is not null)
+        {
+            await ActivateSessionAsync(existing);
+            if (openSftp) await OpenSftpForActiveAsync();
+            return;
+        }
+
         try
         {
             ConnectButton.IsEnabled = false;
             StatusText.Text = "연결 중...";
 
-            string? password = null;
-            if (session.AuthMethod == SessionAuthMethod.Password)
-            {
-                password = PromptPassword();
-                if (password is null)
-                {
-                    StatusText.Text = "연결이 취소되었습니다.";
-                    ConnectButton.IsEnabled = true;
-                    return;
-                }
-            }
-
             var trusted = _store!.GetKnownHostFingerprint(session.Host, session.Port);
-            _connection = await SshShellConnection.ConnectAsync(new SshConnectRequest
+            var connection = await SshShellConnection.ConnectAsync(new SshConnectRequest
             {
                 Session = session,
-                Password = password,
                 TrustedFingerprintSha256 = trusted,
-                AcceptUnknownHostKey = trusted is null
+                AcceptUnknownHostKey = trusted is null,
+                AskKeyboardInteractive = challenge => Dispatcher.InvokeAsync(() => KeyboardInteractiveWindow.Ask(this, challenge)).Task,
+                AskPassword = () => Dispatcher.InvokeAsync(PromptPassword).Task
             });
-            password = null;
 
             if (trusted is null)
-                _store.SaveKnownHost(session.Host, session.Port, _connection.ServerFingerprintSha256);
+                _store.SaveKnownHost(session.Host, session.Port, connection.ServerFingerprintSha256);
 
-            await _connection.OpenShellAsync();
-            _outputLog.Clear();
-            if (TerminalView.CoreWebView2 is not null)
-                await TerminalView.CoreWebView2.ExecuteScriptAsync("window.ncurityClear()");
-            TerminalPlaceholder.Visibility = Visibility.Collapsed;
-            DisconnectButton.IsEnabled = true;
-            SftpButton.IsEnabled = true;
-            SftpMenuItem.IsEnabled = true;
-            StatusText.Text = $"연결됨  {session.Username}@{session.Host}:{session.Port}  지문 {_connection.ServerFingerprintSha256}";
-            WriteEvidence("connected.txt", StatusText.Text);
-
-            _readCts = new CancellationTokenSource();
+            await connection.OpenShellAsync();
+            var live = new LiveSshSession
+            {
+                Id = Guid.NewGuid().ToString("N"),
+                Profile = session,
+                Connection = connection
+            };
+            _liveSessions.Add(live);
+            await ActivateSessionAsync(live);
+            RefreshLiveSessionUi();
+            StatusText.Text = $"연결됨  {session.Username}@{session.Host}:{session.Port}  지문 {connection.ServerFingerprintSha256}";
+            WriteEvidence("connected.txt", StatusText.Text + Environment.NewLine + session.AuthMethod);
             WriteEvidence("read-loop.txt", "started");
-            _ = ReadLoopAsync(_readCts.Token);
-            await FocusTerminalAsync();
+            _ = ReadLoopAsync(live);
+            if (openSftp) await OpenSftpForActiveAsync();
+            else await FocusTerminalAsync();
         }
         catch (Exception ex)
         {
             StatusText.Text = "연결 실패: " + ex.Message;
             WriteEvidence("connect-error.txt", ex.ToString());
-            await DisconnectAsync();
+        }
+        finally
+        {
             ConnectButton.IsEnabled = true;
         }
     }
 
     private async void DisconnectButton_Click(object sender, RoutedEventArgs e)
     {
-        await DisconnectAsync();
-        StatusText.Text = "연결이 끊어졌습니다. 시작 시 자동 연결하지 않습니다.";
-        ConnectButton.IsEnabled = true;
+        await DisconnectActiveAsync();
+        StatusText.Text = _liveSessions.Count == 0
+            ? "연결이 끊어졌습니다. 시작 시 자동 연결하지 않습니다."
+            : "현재 세션 연결을 끊었습니다.";
     }
 
-    private async Task DisconnectAsync()
+    private async Task DisconnectActiveAsync()
     {
-        _readCts?.Cancel();
-        _readCts = null;
-        if (_connection is not null)
-        {
-            await _connection.DisposeAsync();
-            _connection = null;
-        }
-        DisconnectButton.IsEnabled = false;
-        ConnectButton.IsEnabled = true;
-        SftpButton.IsEnabled = false;
-        SftpMenuItem.IsEnabled = false;
+        if (_activeSession is null) return;
+        var closing = _activeSession;
+        closing.ReadCts.Cancel();
+        await closing.Connection.DisposeAsync();
+        _liveSessions.Remove(closing);
+        _activeSession = _liveSessions.LastOrDefault();
         if (_sftpWindow is not null)
         {
             _sftpWindow.Close();
             _sftpWindow = null;
         }
+        if (_activeSession is not null) await ActivateSessionAsync(_activeSession);
+        else
+        {
+            ShowStartPage(true);
+            if (TerminalView.CoreWebView2 is not null)
+                await TerminalView.CoreWebView2.ExecuteScriptAsync("window.ncurityClear()");
+        }
+        RefreshLiveSessionUi();
+        RefreshBroadcastBar();
     }
 
-    private async void SftpButton_Click(object sender, RoutedEventArgs e)
+    private async Task DisconnectAllAsync()
     {
-        if (_connection is null)
+        foreach (var live in _liveSessions.ToList())
+        {
+            live.ReadCts.Cancel();
+            await live.Connection.DisposeAsync();
+        }
+        _liveSessions.Clear();
+        _activeSession = null;
+        if (_sftpWindow is not null)
+        {
+            _sftpWindow.Close();
+            _sftpWindow = null;
+        }
+        RefreshLiveSessionUi();
+    }
+
+    private async void SftpButton_Click(object sender, RoutedEventArgs e) => await OpenSftpForActiveAsync();
+
+    private async Task OpenSftpForActiveAsync()
+    {
+        if (_activeSession is null)
         {
             StatusText.Text = "SFTP는 SSH 연결 후에 열 수 있습니다.";
             return;
@@ -562,7 +727,7 @@ public partial class MainWindow : Window
                 "ncurity-windows-lab",
                 "sftp-local");
             Directory.CreateDirectory(local);
-            var sftp = await _connection.OpenSftpAsync();
+            var sftp = await _activeSession.Connection.OpenSftpAsync();
             _sftpWindow = new SftpWindow(sftp, local) { Owner = this };
             _sftpWindow.Closed += (_, _) => _sftpWindow = null;
             _sftpWindow.Show();
@@ -576,22 +741,25 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task ReadLoopAsync(CancellationToken cancellationToken)
+    private async Task ReadLoopAsync(LiveSshSession live)
     {
         var buffer = new byte[4096];
         try
         {
-            while (!cancellationToken.IsCancellationRequested && _connection is not null)
+            while (!live.ReadCts.IsCancellationRequested)
             {
-                var (eof, read) = await _connection.ReadAsync(buffer, cancellationToken);
+                var (eof, read) = await live.Connection.ReadAsync(buffer, live.ReadCts.Token);
                 if (read > 0)
                 {
                     var chunk = buffer.AsSpan(0, read).ToArray();
                     var text = Encoding.UTF8.GetString(chunk);
-                    _outputLog.Append(text);
-                    WriteEvidence("terminal-output.txt", _outputLog.ToString());
-                    await WriteTerminalAsync(chunk);
-                    await ApplyHighlightsAsync();
+                    live.Output.Append(text);
+                    if (ReferenceEquals(_activeSession, live))
+                    {
+                        WriteEvidence("terminal-output.txt", live.Output.ToString());
+                        await WriteTerminalAsync(chunk);
+                        await ApplyHighlightsAsync();
+                    }
                 }
                 if (eof) break;
             }
@@ -604,6 +772,189 @@ public partial class MainWindow : Window
             WriteEvidence("read-loop-error.txt", ex.ToString());
             await Dispatcher.InvokeAsync(() => StatusText.Text = "셸 수신 오류: " + ex.Message);
         }
+    }
+
+    private async Task ActivateSessionAsync(LiveSshSession live)
+    {
+        _activeSession = live;
+        ShowStartPage(false);
+        DisconnectButton.IsEnabled = true;
+        SftpButton.IsEnabled = true;
+        SftpMenuItem.IsEnabled = true;
+        if (TerminalView.CoreWebView2 is not null)
+        {
+            await TerminalView.CoreWebView2.ExecuteScriptAsync("window.ncurityClear()");
+            if (live.Output.Length > 0)
+                await WriteTerminalAsync(Encoding.UTF8.GetBytes(live.Output.ToString()));
+        }
+        RefreshLiveSessionUi();
+        RefreshBroadcastBar();
+        await FocusTerminalAsync();
+    }
+
+    private void ShowStartPage(bool visible)
+    {
+        StartPage.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        TerminalView.Visibility = visible ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void RefreshLiveSessionUi()
+    {
+        SessionTabBar.Visibility = _liveSessions.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        SessionTabList.ItemsSource = _liveSessions.Select(s => new { s.Id, s.Title }).ToList();
+        DisconnectButton.IsEnabled = _activeSession is not null;
+        SftpButton.IsEnabled = _activeSession is not null;
+        SftpMenuItem.IsEnabled = _activeSession is not null;
+        ConnectButton.IsEnabled = true;
+    }
+
+    private async void SessionTab_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string id }) return;
+        var live = _liveSessions.FirstOrDefault(s => s.Id == id);
+        if (live is not null) await ActivateSessionAsync(live);
+    }
+
+    private async void StartCommandRun_Click(object sender, RoutedEventArgs e) => await RunStartCommandAsync();
+
+    private async void StartCommand_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != System.Windows.Input.Key.Enter) return;
+        e.Handled = true;
+        await RunStartCommandAsync();
+    }
+
+    private async Task RunStartCommandAsync()
+    {
+        if (!StartCommandParser.TryParse(StartCommandBox.Text, out var command, out var error) || command is null)
+        {
+            StatusText.Text = error;
+            return;
+        }
+
+        var match = _store?.ListSessions().FirstOrDefault(s =>
+            string.Equals(s.Username, command.Username, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(s.Host, command.Host, StringComparison.OrdinalIgnoreCase) &&
+            s.Port == command.Port);
+
+        var session = match ?? new SessionProfile
+        {
+            Id = "adhoc-" + command.Username + "@" + command.Host + ":" + command.Port,
+            Name = command.Username + "@" + command.Host,
+            Folder = "시작",
+            Host = command.Host,
+            Port = command.Port,
+            Username = command.Username,
+            AuthMethod = SessionAuthMethod.KeyboardInteractiveThenPassword,
+            CreatedUtc = DateTimeOffset.UtcNow,
+            UpdatedUtc = DateTimeOffset.UtcNow
+        };
+
+        WriteEvidence("start-command.txt", command.Verb + " " + command.Username + "@" + command.Host + ":" + command.Port);
+        await ConnectSessionAsync(session, openSftp: command.Verb == "sftp");
+    }
+
+    private void BroadcastMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (_broadcastOn)
+        {
+            TurnBroadcastOff();
+            return;
+        }
+
+        var targets = BroadcastTargets();
+        if (targets.Count == 0)
+        {
+            StatusText.Text = "브로드캐스트할 SSH 연결이 없습니다.";
+            return;
+        }
+
+        _broadcastOn = true;
+        BroadcastBar.Visibility = Visibility.Visible;
+        RefreshBroadcastBar();
+        StatusText.Text = "브로드캐스트가 켜졌습니다. 보내기 전에 대상을 확인하십시오.";
+        WriteEvidence("broadcast-on.txt", string.Join(Environment.NewLine, targets.Select(t => t.Profile.Name)));
+    }
+
+    private void BroadcastOff_Click(object sender, RoutedEventArgs e) => TurnBroadcastOff();
+
+    private void TurnBroadcastOff()
+    {
+        _broadcastOn = false;
+        BroadcastBar.Visibility = Visibility.Collapsed;
+        BroadcastCommandBox.Text = "";
+        StatusText.Text = "브로드캐스트를 껐습니다.";
+    }
+
+    private void RefreshBroadcastBar()
+    {
+        if (!_broadcastOn) return;
+        var targets = BroadcastTargets();
+        BroadcastTargetsText.Text = targets.Count == 0
+            ? "브로드캐스트 대상 없음"
+            : "대상: " + string.Join(", ", targets.Select(t => t.Profile.Name + " (" + FolderName(t.Profile) + ")"));
+    }
+
+    private List<LiveSshSession> BroadcastTargets()
+    {
+        if (_activeSession is null) return [];
+        var folder = FolderName(_activeSession.Profile);
+        return _liveSessions.Where(s => string.Equals(FolderName(s.Profile), folder, StringComparison.CurrentCulture)).ToList();
+    }
+
+    private static string FolderName(SessionProfile session) =>
+        string.IsNullOrWhiteSpace(session.Folder) ? "기본" : session.Folder;
+
+    private async void BroadcastCommand_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != System.Windows.Input.Key.Enter) return;
+        e.Handled = true;
+        await SendBroadcastAsync();
+    }
+
+    private async void BroadcastSend_Click(object sender, RoutedEventArgs e) => await SendBroadcastAsync();
+
+    private async Task SendBroadcastAsync()
+    {
+        if (!_broadcastOn)
+        {
+            StatusText.Text = "브로드캐스트가 꺼져 있습니다.";
+            return;
+        }
+
+        var command = BroadcastCommandBox.Text;
+        if (string.IsNullOrWhiteSpace(command))
+        {
+            StatusText.Text = "보낼 명령을 입력하십시오.";
+            return;
+        }
+
+        var targets = BroadcastTargets();
+        if (targets.Count == 0)
+        {
+            StatusText.Text = "브로드캐스트 대상이 없습니다.";
+            return;
+        }
+
+        var names = string.Join(Environment.NewLine, targets.Select(t => "- " + t.Profile.Name + "  " + t.Profile.Username + "@" + t.Profile.Host + ":" + t.Profile.Port + "  폴더 " + FolderName(t.Profile)));
+        var confirm = MessageBox.Show(
+            this,
+            "아래 연결된 SSH 세션에만 명령을 보냅니다. 다른 폴더 세션은 보내지 않습니다." + Environment.NewLine + Environment.NewLine + names + Environment.NewLine + Environment.NewLine + "명령: " + command,
+            "브로드캐스트 대상 확인",
+            MessageBoxButton.OKCancel,
+            MessageBoxImage.Question);
+        if (confirm != MessageBoxResult.OK)
+        {
+            StatusText.Text = "브로드캐스트를 보내지 않았습니다.";
+            return;
+        }
+
+        foreach (var target in targets)
+            await target.Connection.WriteAsync(command + "\n");
+
+        WriteEvidence("broadcast-send.txt", command + Environment.NewLine + names);
+        StatusText.Text = "브로드캐스트를 보냈습니다. 대상 " + targets.Count + "개";
+        BroadcastCommandBox.Text = "";
     }
 
     private async void TerminalView_WebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
@@ -621,19 +972,19 @@ public partial class MainWindow : Window
                     await ApplyTerminalThemeAsync();
                     break;
                 case "input":
-                    if (_connection is { IsShellOpen: true })
+                    if (_activeSession?.Connection is { IsShellOpen: true })
                     {
                         var data = root.GetProperty("data").GetString() ?? "";
                         WriteEvidence("terminal-input.txt", data);
-                        await _connection.WriteAsync(data);
+                        await _activeSession.Connection.WriteAsync(data);
                     }
                     break;
                 case "resize":
-                    if (_connection is { IsShellOpen: true })
+                    if (_activeSession?.Connection is { IsShellOpen: true })
                     {
                         var cols = root.GetProperty("cols").GetInt32();
                         var rows = root.GetProperty("rows").GetInt32();
-                        if (cols > 1 && rows > 0) _connection.SetTerminalSize(cols, rows);
+                        if (cols > 1 && rows > 0) _activeSession.Connection.SetTerminalSize(cols, rows);
                     }
                     break;
                 case "copy":
@@ -715,6 +1066,73 @@ public partial class MainWindow : Window
         if (TerminalView.CoreWebView2 is null) return;
         await TerminalView.CoreWebView2.ExecuteScriptAsync($"window.ncurityPaste({JsonSerializer.Serialize(text)})");
         WriteEvidence("clipboard-paste.txt", text);
+    }
+
+    private static string? PromptText(Window owner, string title, string label, string initial)
+    {
+        var dialog = new Window
+        {
+            Title = title,
+            Width = 380,
+            Height = 180,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Owner = owner,
+            ResizeMode = ResizeMode.NoResize,
+            Background = (System.Windows.Media.Brush)Application.Current.FindResource("UiPanelBrush")
+        };
+        System.Windows.Automation.AutomationProperties.SetName(dialog, title);
+        var box = new TextBox { Text = initial, Margin = new Thickness(16, 8, 16, 8) };
+        System.Windows.Automation.AutomationProperties.SetName(box, "폴더 이름 입력");
+        var labelBlock = new TextBlock { Text = label, Margin = new Thickness(16, 16, 16, 0), Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("UiTextBrush") };
+        var ok = new Button { Content = "확인", Width = 80, Margin = new Thickness(0, 0, 8, 16), IsDefault = true };
+        var cancel = new Button { Content = "취소", Width = 80, Margin = new Thickness(0, 0, 16, 16), IsCancel = true };
+        string? result = null;
+        ok.Click += (_, _) => { result = box.Text; dialog.DialogResult = true; };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        buttons.Children.Add(ok);
+        buttons.Children.Add(cancel);
+        var panel = new DockPanel();
+        DockPanel.SetDock(labelBlock, Dock.Top);
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        panel.Children.Add(labelBlock);
+        panel.Children.Add(buttons);
+        panel.Children.Add(box);
+        dialog.Content = panel;
+        return dialog.ShowDialog() == true ? result : null;
+    }
+
+    private static string? PromptChoice(Window owner, string title, string label, IReadOnlyList<string> choices, string current)
+    {
+        var dialog = new Window
+        {
+            Title = title,
+            Width = 380,
+            Height = 180,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Owner = owner,
+            ResizeMode = ResizeMode.NoResize,
+            Background = (System.Windows.Media.Brush)Application.Current.FindResource("UiPanelBrush")
+        };
+        var combo = new ComboBox { Margin = new Thickness(16, 8, 16, 8), IsEditable = true };
+        System.Windows.Automation.AutomationProperties.SetName(combo, "대상 폴더");
+        foreach (var choice in choices) combo.Items.Add(choice);
+        combo.Text = current;
+        var labelBlock = new TextBlock { Text = label, Margin = new Thickness(16, 16, 16, 0), Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("UiTextBrush") };
+        var ok = new Button { Content = "이동", Width = 80, Margin = new Thickness(0, 0, 8, 16), IsDefault = true };
+        var cancel = new Button { Content = "취소", Width = 80, Margin = new Thickness(0, 0, 16, 16), IsCancel = true };
+        string? result = null;
+        ok.Click += (_, _) => { result = combo.Text; dialog.DialogResult = true; };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        buttons.Children.Add(ok);
+        buttons.Children.Add(cancel);
+        var panel = new DockPanel();
+        DockPanel.SetDock(labelBlock, Dock.Top);
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        panel.Children.Add(labelBlock);
+        panel.Children.Add(buttons);
+        panel.Children.Add(combo);
+        dialog.Content = panel;
+        return dialog.ShowDialog() == true ? result : null;
     }
 
     private static string? PromptPassword()

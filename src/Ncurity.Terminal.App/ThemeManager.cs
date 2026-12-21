@@ -13,7 +13,7 @@ internal enum ChromeThemeMode
 
 internal static class ThemeManager
 {
-    public static ChromeThemeMode Mode { get; private set; } = ChromeThemeMode.Dark;
+    public static ChromeThemeMode Mode { get; private set; } = ChromeThemeMode.System;
 
     public static bool IsSystemLightTheme()
     {

@@ -44,6 +44,7 @@ public sealed class SqliteTerminalStore : IDisposable
         cmd.Parameters.AddWithValue("$created", session.CreatedUtc.UtcDateTime.ToString("O"));
         cmd.Parameters.AddWithValue("$updated", session.UpdatedUtc.UtcDateTime.ToString("O"));
         cmd.ExecuteNonQuery();
+        if (!string.IsNullOrWhiteSpace(session.Folder)) SaveFolder(session.Folder);
     }
 
     public IReadOnlyList<SessionProfile> ListSessions()
@@ -73,6 +74,81 @@ public sealed class SqliteTerminalStore : IDisposable
             });
         }
         return list;
+    }
+
+    public IReadOnlyList<string> ListFolders()
+    {
+        var names = new HashSet<string>(StringComparer.CurrentCulture);
+        using (var folderCmd = _connection.CreateCommand())
+        {
+            folderCmd.CommandText = "SELECT name FROM folders;";
+            using var reader = folderCmd.ExecuteReader();
+            while (reader.Read()) names.Add(reader.GetString(0));
+        }
+        foreach (var session in ListSessions())
+        {
+            if (!string.IsNullOrWhiteSpace(session.Folder)) names.Add(session.Folder);
+        }
+        return names.OrderBy(n => n, StringComparer.CurrentCulture).ToList();
+    }
+
+    public void SaveFolder(string name)
+    {
+        var folder = name.Trim();
+        if (folder.Length == 0) throw new InvalidOperationException("폴더 이름이 비어 있습니다.");
+        using var cmd = _connection.CreateCommand();
+        cmd.CommandText = "INSERT OR IGNORE INTO folders (name) VALUES ($name);";
+        cmd.Parameters.AddWithValue("$name", folder);
+        cmd.ExecuteNonQuery();
+    }
+
+    public void RenameFolder(string currentName, string newName)
+    {
+        var from = currentName.Trim();
+        var to = newName.Trim();
+        if (from.Length == 0 || to.Length == 0) throw new InvalidOperationException("폴더 이름이 비어 있습니다.");
+        if (string.Equals(from, to, StringComparison.CurrentCulture)) return;
+        if (ListFolders().Any(name => string.Equals(name, to, StringComparison.CurrentCulture) && !string.Equals(name, from, StringComparison.CurrentCulture)))
+            throw new InvalidOperationException("같은 이름의 폴더가 있습니다.");
+
+        using var tx = _connection.BeginTransaction();
+        using (var sessions = _connection.CreateCommand())
+        {
+            sessions.Transaction = tx;
+            sessions.CommandText = "UPDATE sessions SET folder=$to, updated_utc=$updated WHERE folder=$from;";
+            sessions.Parameters.AddWithValue("$to", to);
+            sessions.Parameters.AddWithValue("$from", from);
+            sessions.Parameters.AddWithValue("$updated", DateTimeOffset.UtcNow.UtcDateTime.ToString("O"));
+            sessions.ExecuteNonQuery();
+        }
+        using (var remove = _connection.CreateCommand())
+        {
+            remove.Transaction = tx;
+            remove.CommandText = "DELETE FROM folders WHERE name=$from;";
+            remove.Parameters.AddWithValue("$from", from);
+            remove.ExecuteNonQuery();
+        }
+        using (var insert = _connection.CreateCommand())
+        {
+            insert.Transaction = tx;
+            insert.CommandText = "INSERT OR IGNORE INTO folders (name) VALUES ($to);";
+            insert.Parameters.AddWithValue("$to", to);
+            insert.ExecuteNonQuery();
+        }
+        tx.Commit();
+    }
+
+    public void MoveSessionToFolder(string sessionId, string folder)
+    {
+        var destination = folder.Trim();
+        if (destination.Length == 0) throw new InvalidOperationException("폴더 이름이 비어 있습니다.");
+        SaveFolder(destination);
+        using var cmd = _connection.CreateCommand();
+        cmd.CommandText = "UPDATE sessions SET folder=$folder, updated_utc=$updated WHERE id=$id;";
+        cmd.Parameters.AddWithValue("$folder", destination);
+        cmd.Parameters.AddWithValue("$updated", DateTimeOffset.UtcNow.UtcDateTime.ToString("O"));
+        cmd.Parameters.AddWithValue("$id", sessionId);
+        if (cmd.ExecuteNonQuery() == 0) throw new InvalidOperationException("세션을 찾지 못했습니다.");
     }
 
     public IReadOnlyList<string> SessionColumnNames()
@@ -269,6 +345,9 @@ public sealed class SqliteTerminalStore : IDisposable
               private_key_path TEXT,
               created_utc TEXT NOT NULL,
               updated_utc TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS folders (
+              name TEXT PRIMARY KEY
             );
             CREATE TABLE IF NOT EXISTS known_hosts (
               host TEXT NOT NULL,

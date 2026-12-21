@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using Ncurity.Terminal;
 using Ncurity.Terminal.Storage;
@@ -38,6 +39,67 @@ public partial class SessionManagerWindow : Window
     }
 
     private void New_Click(object sender, RoutedEventArgs e) => Edit(null);
+
+    private void NewFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var name = Prompt("새 폴더", "");
+        if (string.IsNullOrWhiteSpace(name)) return;
+        _store.SaveFolder(name.Trim());
+        SessionsChanged = true;
+        Reload();
+    }
+
+    private void RenameFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (SessionList.SelectedItem is not ManagerSessionItem item)
+        {
+            MessageBox.Show(this, "이름을 바꿀 폴더의 세션을 선택하십시오.", "세션 관리자");
+            return;
+        }
+        var name = Prompt("폴더 이름 바꾸기", item.Session.Folder);
+        if (string.IsNullOrWhiteSpace(name)) return;
+        _store.RenameFolder(item.Session.Folder, name.Trim());
+        SessionsChanged = true;
+        Reload(item.Session.Id);
+    }
+
+    private void MoveSession_Click(object sender, RoutedEventArgs e)
+    {
+        if (SessionList.SelectedItem is not ManagerSessionItem item)
+        {
+            MessageBox.Show(this, "이동할 세션을 선택하십시오.", "세션 관리자");
+            return;
+        }
+        var name = Prompt("세션 이동", item.Session.Folder);
+        if (string.IsNullOrWhiteSpace(name)) return;
+        _store.MoveSessionToFolder(item.Session.Id, name.Trim());
+        SessionsChanged = true;
+        Reload(item.Session.Id);
+    }
+
+    private string? Prompt(string title, string initial)
+    {
+        var dialog = new Window
+        {
+            Title = title,
+            Width = 360,
+            Height = 160,
+            Owner = this,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ResizeMode = ResizeMode.NoResize
+        };
+        var box = new System.Windows.Controls.TextBox { Text = initial, Margin = new Thickness(16) };
+        System.Windows.Automation.AutomationProperties.SetName(box, "폴더 이름 입력");
+        var ok = new System.Windows.Controls.Button { Content = "확인", Width = 80, Margin = new Thickness(16), IsDefault = true };
+        string? result = null;
+        ok.Click += (_, _) => { result = box.Text; dialog.DialogResult = true; };
+        var panel = new DockPanel();
+        DockPanel.SetDock(ok, Dock.Bottom);
+        panel.Children.Add(ok);
+        panel.Children.Add(box);
+        dialog.Content = panel;
+        return dialog.ShowDialog() == true ? result : null;
+    }
 
     private void Edit_Click(object sender, RoutedEventArgs e)
     {
