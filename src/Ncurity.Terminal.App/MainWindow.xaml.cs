@@ -1241,7 +1241,7 @@ public partial class MainWindow : Window
         var b64 = Convert.ToBase64String(chunk);
         await Dispatcher.InvokeAsync(async () =>
         {
-            await TerminalView.CoreWebView2.ExecuteScriptAsync($"await window.ncurityWrite({JsonSerializer.Serialize(b64)})");
+            await TerminalView.CoreWebView2.ExecuteScriptAsync($"window.ncurityWrite({JsonSerializer.Serialize(b64)})");
         }).Task.Unwrap();
     }
 
