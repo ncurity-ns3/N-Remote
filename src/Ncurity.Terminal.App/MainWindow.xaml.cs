@@ -25,6 +25,7 @@ public partial class MainWindow : Window
     private HighlightEngine? _highlightEngine;
     private readonly Dictionary<string, SftpPane> _sftpPanes = [];
     private bool _broadcastOn;
+    private static readonly string[] TabFillColors = ["#0F766E", "#7C3AED", "#C2410C", "#1D4ED8", "#BE185D", "#3F6212"];
 
     public MainWindow()
     {
@@ -644,10 +645,21 @@ public partial class MainWindow : Window
                     Profile = session,
                     Pane = pane
                 };
+                pane.StartCompleted += (ok, message) =>
+                {
+                    _ = Dispatcher.InvokeAsync(async () =>
+                    {
+                        StatusText.Text = ok
+                            ? "연결됨  RDP  " + session.Host + ":" + session.Port
+                            : message;
+                        if (!ok && _liveSessions.Contains(rdpLive))
+                            await DisconnectLiveAsync(rdpLive);
+                    });
+                };
                 _liveSessions.Add(rdpLive);
                 await ActivateSessionAsync(rdpLive);
                 RefreshLiveSessionUi();
-                StatusText.Text = "RDP를 이 창 안에서 열었습니다. 자격 증명은 명령줄에 넣지 않았습니다.";
+                StatusText.Text = "RDP를 이 창 안에서 여는 중입니다. 자격 증명은 명령줄에 넣지 않았습니다.";
                 WriteEvidence("rdp-launch.txt", session.Host + ":" + session.Port + Environment.NewLine + "embedded");
                 return;
             }
@@ -736,11 +748,16 @@ public partial class MainWindow : Window
     private async Task DisconnectActiveAsync()
     {
         if (_activeSession is null) return;
-        var closing = _activeSession;
+        await DisconnectLiveAsync(_activeSession);
+    }
+
+    private async Task DisconnectLiveAsync(ILiveTerminalSession closing)
+    {
         closing.ReadCts.Cancel();
         await closing.DisposeAsync();
         _liveSessions.Remove(closing);
-        _activeSession = _liveSessions.LastOrDefault();
+        if (ReferenceEquals(_activeSession, closing))
+            _activeSession = _liveSessions.LastOrDefault();
         await CloseSftpPaneAsync(closing.Id);
         if (_activeSession is not null) await ActivateSessionAsync(_activeSession);
         else
@@ -946,7 +963,21 @@ public partial class MainWindow : Window
     private void RefreshLiveSessionUi()
     {
         SessionTabBar.Visibility = _liveSessions.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        SessionTabList.ItemsSource = _liveSessions.Select(s => new { s.Id, s.Title, IsActive = ReferenceEquals(s, _activeSession) }).ToList();
+        SessionTabList.ItemsSource = _liveSessions.Select((s, index) =>
+        {
+            var active = ReferenceEquals(s, _activeSession);
+            var fill = TabFillColors[index % TabFillColors.Length];
+            return new
+            {
+                s.Id,
+                s.Title,
+                IsActive = active,
+                TabBrush = BrushFromHex(active ? fill : Darken(fill)),
+                TabBorderBrush = BrushFromHex(active ? "#F8FAFC" : fill),
+                TabForeground = BrushFromHex("#F8FAFC"),
+                TabFontWeight = active ? FontWeights.SemiBold : FontWeights.Normal
+            };
+        }).ToList();
         DisconnectButton.IsEnabled = _activeSession is not null;
         SftpButton.IsEnabled = _activeSession?.SupportsSftp == true;
         SftpMenuItem.IsEnabled = _activeSession?.SupportsSftp == true;
@@ -954,11 +985,43 @@ public partial class MainWindow : Window
         ReloadSessions(_selectedSession?.Id ?? _activeSession?.Profile.Id);
     }
 
-    private async void SessionTab_Click(object sender, RoutedEventArgs e)
+    private void AddSessionTab_Click(object sender, RoutedEventArgs e) => OpenSessionManager(startNewSession: false);
+
+    private async void SessionTab_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
-        if (sender is not Button { Tag: string id }) return;
+        if (e.OriginalSource is DependencyObject source && FindAncestorButton(source) is not null) return;
+        if (sender is not FrameworkElement { Tag: string id }) return;
         var live = _liveSessions.FirstOrDefault(s => s.Id == id);
         if (live is not null) await ActivateSessionAsync(live);
+    }
+
+    private static Button? FindAncestorButton(DependencyObject? current)
+    {
+        while (current is not null)
+        {
+            if (current is Button button) return button;
+            current = System.Windows.Media.VisualTreeHelper.GetParent(current);
+        }
+        return null;
+    }
+
+    private static System.Windows.Media.SolidColorBrush BrushFromHex(string hex)
+    {
+        return (System.Windows.Media.SolidColorBrush)new System.Windows.Media.BrushConverter().ConvertFromString(hex)!;
+    }
+
+    private static string Darken(string hex)
+    {
+        var color = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex)!;
+        return $"#{(byte)(color.R * 0.55):X2}{(byte)(color.G * 0.55):X2}{(byte)(color.B * 0.55):X2}";
+    }
+
+    private async void SessionTabClose_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is not FrameworkElement { Tag: string id }) return;
+        var live = _liveSessions.FirstOrDefault(s => s.Id == id);
+        if (live is not null) await DisconnectLiveAsync(live);
     }
 
     private async void StartCommandRun_Click(object sender, RoutedEventArgs e) => await RunStartCommandAsync();

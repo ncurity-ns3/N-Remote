@@ -242,34 +242,60 @@
 
       <DockPanel x:Name="ShellWell" Grid.Column="2" Background="{DynamicResource ShellWellBrush}">
         <Border x:Name="SessionTabBar" DockPanel.Dock="Top" Visibility="Collapsed" Background="{DynamicResource ShellWellBrush}" BorderBrush="{DynamicResource CommandFieldBorderBrush}" BorderThickness="0,0,0,1" Padding="10,8">
-          <ItemsControl x:Name="SessionTabList" AutomationProperties.Name="연결된 세션 탭">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <StackPanel Orientation="Horizontal" />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate>
-                <Button Content="{Binding Title}"
-                        Tag="{Binding Id}"
-                        Click="SessionTab_Click"
-                        AutomationProperties.Name="{Binding Title}">
-                  <Button.Style>
-                    <Style TargetType="Button" BasedOn="{StaticResource SessionTabButton}">
-                      <Style.Triggers>
-                        <DataTrigger Binding="{Binding IsActive}" Value="True">
-                          <Setter Property="Background" Value="#2563EB" />
-                          <Setter Property="BorderBrush" Value="#93C5FD" />
-                          <Setter Property="Foreground" Value="#FFFFFF" />
-                          <Setter Property="FontWeight" Value="SemiBold" />
-                        </DataTrigger>
-                      </Style.Triggers>
-                    </Style>
-                  </Button.Style>
-                </Button>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+          <DockPanel>
+            <Button DockPanel.Dock="Right"
+                    Style="{StaticResource ToolbarIconButton}"
+                    Click="AddSessionTab_Click"
+                    ToolTip="세션 추가 또는 열기"
+                    AutomationProperties.Name="세션 탭 추가">
+              <Path Data="{StaticResource IconPlus}" Style="{StaticResource StrokeIcon}" />
+            </Button>
+            <ItemsControl x:Name="SessionTabList" AutomationProperties.Name="연결된 세션 탭">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border x:Name="TabBd"
+                          Background="{Binding TabBrush}"
+                          BorderBrush="{Binding TabBorderBrush}"
+                          BorderThickness="1"
+                          CornerRadius="8"
+                          Margin="0,0,8,0"
+                          Padding="10,5"
+                          Cursor="Hand"
+                          MouseLeftButtonUp="SessionTab_Click"
+                          Tag="{Binding Id}"
+                          AutomationProperties.Name="{Binding Title}">
+                    <DockPanel>
+                      <Button x:Name="TabCloseButton"
+                              DockPanel.Dock="Right"
+                              Tag="{Binding Id}"
+                              Click="SessionTabClose_Click"
+                              Style="{StaticResource TabCloseButton}"
+                              Visibility="Collapsed"
+                              ToolTip="세션 닫기"
+                              AutomationProperties.Name="세션 탭 닫기">
+                        <Path Data="{StaticResource IconClose}" Style="{StaticResource StrokeIcon}" Width="10" Height="10" />
+                      </Button>
+                      <TextBlock Text="{Binding Title}"
+                                 VerticalAlignment="Center"
+                                 Foreground="{Binding TabForeground}"
+                                 FontWeight="{Binding TabFontWeight}" />
+                    </DockPanel>
+                  </Border>
+                  <DataTemplate.Triggers>
+                    <Trigger SourceName="TabBd" Property="IsMouseOver" Value="True">
+                      <Setter TargetName="TabBd" Property="BorderBrush" Value="#F8FAFC" />
+                      <Setter TargetName="TabCloseButton" Property="Visibility" Value="Visible" />
+                    </Trigger>
+                  </DataTemplate.Triggers>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </DockPanel>
         </Border>
 
         <Border x:Name="TerminalHost" Background="{DynamicResource TerminalBackgroundBrush}" Padding="0">

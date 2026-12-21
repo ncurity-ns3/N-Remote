@@ -134,9 +134,14 @@ public sealed class HighlightEngine
         {
             var paletteIndex = index >= 281 ? index - 281 : index;
             if (paletteIndex >= 0 && paletteIndex < palette.Length && palette[paletteIndex].Length == 6)
-                return "#" + palette[paletteIndex];
+                return "#" + BgrToRgb(palette[paletteIndex]);
         }
-        return "#ffff55";
+        return "#55ffff";
+    }
+
+    private static string BgrToRgb(string bgr)
+    {
+        return string.Concat(bgr.AsSpan(4, 2), bgr.AsSpan(2, 2), bgr.AsSpan(0, 2));
     }
 
     private static bool Overlaps(bool[] taken, int index, int length)
