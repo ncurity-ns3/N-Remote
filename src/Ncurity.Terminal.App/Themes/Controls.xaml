@@ -133,15 +133,15 @@
                   <ToggleButton.Template>
                     <ControlTemplate TargetType="ToggleButton">
                       <Path x:Name="Arrow"
-                            Data="{StaticResource IconChevron}"
-                            Style="{StaticResource MenuStrokeIcon}"
+                            Data="{DynamicResource IconChevron}"
+                            Style="{DynamicResource MenuStrokeIcon}"
                             Width="10"
                             Height="10"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center" />
                       <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
-                          <Setter TargetName="Arrow" Property="Data" Value="{StaticResource IconChevronDown}" />
+                          <Setter TargetName="Arrow" Property="Data" Value="{DynamicResource IconChevronDown}" />
                         </Trigger>
                       </ControlTemplate.Triggers>
                     </ControlTemplate>
