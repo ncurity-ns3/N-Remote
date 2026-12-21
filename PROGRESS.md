@@ -262,8 +262,27 @@ WPF UI는 아직 빌드되지 않았다. 동작하지 않는 화면은 만들지
 | UI-03 | 세션 창 드래그 크기 | PASS | 분할 막대를 끌어 목록 너비 365에서 480으로 변경 |
 | UI-04 | 메뉴 파일 편집 보기 연결 도구 설정 도움말 | PASS | 일곱 메뉴가 창에 있음. 파일-끝내기, 편집-복사/붙여넣기/모두 선택, 보기-세션 창, 연결-연결/연결 끊기, 도움말-정보 |
 | UI-05 | 도구 모음 연결/연결 끊기 | PASS | 로컬 `127.0.0.1:2222` 연결 후 `NCURITY_WPF_READY` |
-| UI-06 | 도구·설정 메뉴 항목 | NOT TESTED | 메뉴만 있고 아직 동작하는 항목 없음 |
+| UI-06 | 도구·설정 메뉴 항목 | PASS | 이후 12절에서 새 세션, 세션 편집, 설정 창을 넣고 실행함 |
 | UI-07 | 한국어 IME / 복사 붙여넣기 | NOT TESTED | 편집 메뉴는 연결했으나 이번에도 입력·클립보드 실측 없음 |
 | UI-08 | SFTP, RDP, Serial, 분할, 브로드캐스트 | NOT TESTED | 요구사항은 유지. 동작이 없어 버튼과 메뉴 항목을 넣지 않음 |
 
 스크린샷: 프로젝트 저장소 `media/wpf-menus-session-pane.png`. 창은 열어 두었다.
+
+## 12. 도구, 설정, 세션 편집
+
+- 일자: 2026-12-21
+- 브랜치: `cursor/phase-1-wpf-e787` (로컬, Push 없음)
+- 요구사항은 줄이지 않았다. SFTP, RDP, Serial, 분할, 브로드캐스트 버튼은 넣지 않았다.
+
+| ID | 항목 | 결과 | 근거 |
+| --- | --- | --- | --- |
+| UI-09 | 설정 창 외관 | PASS | 설정 메뉴가 설정 창을 연다. 앱 크롬은 Windows 밝게, 터미널은 SJSONG Black 1 |
+| UI-10 | 새 세션 저장 | PASS | 도구-새 세션으로 `로컬 시험 2`를 SQLite에 저장 |
+| UI-11 | 세션 편집 | PASS | 같은 세션 이름을 `로컬 시험 편집`으로 수정 |
+| UI-12 | SQLite 비밀번호 미저장 | PASS | sessions 열에 password/secret 없음 |
+| UI-13 | 도움말 정보 | PASS | 정보 창에 `NCURITY Terminal`, 버전 `0.1.0` |
+| UI-14 | 편집한 세션으로 로컬 SSH | PASS | 연결 후 터미널에 `NCURITY_WPF_READY` |
+| UI-15 | 한국어 IME / 복사 붙여넣기 | NOT TESTED | 이번에도 입력·클립보드 실측 없음 |
+| UI-16 | SFTP, RDP, Serial, 분할, 브로드캐스트 | NOT TESTED | 요구사항은 유지. 동작이 없어 버튼을 넣지 않음 |
+
+스크린샷: `media/wpf-settings-appearance.png`, `media/wpf-tools-settings-menus.png`. 창은 열어 두었다.

@@ -32,7 +32,47 @@ public partial class MainWindow : Window
 
     private void AboutMenu_Click(object sender, RoutedEventArgs e)
     {
-        MessageBox.Show(this, "NCURITY Terminal 0.1.0\n로컬 시험 연결만 사용합니다.", "정보", MessageBoxButton.OK, MessageBoxImage.Information);
+        var about = new AboutWindow { Owner = this };
+        about.ShowDialog();
+    }
+
+    private void SettingsMenu_Click(object sender, RoutedEventArgs e)
+    {
+        var settings = new SettingsWindow { Owner = this };
+        settings.ShowDialog();
+        ApplyTitleBarTheme();
+    }
+
+    private void NewSessionMenu_Click(object sender, RoutedEventArgs e) => EditSession(null);
+
+    private void EditSessionMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (SessionList.SelectedItem is not SessionListItem item)
+        {
+            StatusText.Text = "편집할 세션을 선택하십시오.";
+            return;
+        }
+        EditSession(item.Session);
+    }
+
+    private void SessionList_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (SessionList.SelectedItem is SessionListItem item) EditSession(item.Session);
+    }
+
+    private void EditSession(SessionProfile? existing)
+    {
+        if (_store is null) return;
+        var dialog = new SessionEditWindow(existing) { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.SavedSession is null) return;
+
+        _store.SaveSession(dialog.SavedSession);
+        AssertNoPasswordColumn(_store);
+        ReloadSessions(dialog.SavedSession.Id);
+        StatusText.Text = existing is null
+            ? "세션을 저장했습니다. 시작 시 자동 연결하지 않습니다."
+            : "세션을 수정했습니다. 시작 시 자동 연결하지 않습니다.";
+        WriteEvidence("session-save.txt", dialog.SavedSession.Id + Environment.NewLine + dialog.SavedSession.Name + Environment.NewLine + dialog.SavedSession.Username + "@" + dialog.SavedSession.Host + ":" + dialog.SavedSession.Port);
     }
 
     private void SessionPaneMenu_Click(object sender, RoutedEventArgs e) => SetSessionPaneVisible(SessionPaneMenuItem.IsChecked);
@@ -177,13 +217,20 @@ public partial class MainWindow : Window
         _store?.Dispose();
     }
 
-    private void ReloadSessions()
+    private void ReloadSessions(string? selectId = null)
     {
         if (_store is null) return;
         var items = _store.ListSessions().Select(s => new SessionListItem { Session = s }).ToList();
         SessionList.ItemsSource = items;
         SessionCountText.Text = items.Count + "개";
-        if (items.Count > 0) SessionList.SelectedIndex = 0;
+        if (items.Count == 0) return;
+        var index = 0;
+        if (!string.IsNullOrEmpty(selectId))
+        {
+            var found = items.FindIndex(i => i.Session.Id == selectId);
+            if (found >= 0) index = found;
+        }
+        SessionList.SelectedIndex = index;
     }
 
     private static void EnsureLocalLabSession(SqliteTerminalStore store)
