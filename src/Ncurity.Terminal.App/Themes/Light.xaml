@@ -1,18 +1,20 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <!-- Light application chrome. Terminal stays SJSONG Black 1. -->
-  <SolidColorBrush x:Key="UiBackgroundBrush" Color="#F3F3F3" />
+  <SolidColorBrush x:Key="UiBackgroundBrush" Color="#EEF2F4" />
   <SolidColorBrush x:Key="UiPanelBrush" Color="#FFFFFF" />
-  <SolidColorBrush x:Key="UiElevatedBrush" Color="#F9F9F9" />
-  <SolidColorBrush x:Key="UiHoverBrush" Color="#F0F0F0" />
-  <SolidColorBrush x:Key="UiBorderBrush" Color="#E5E5E5" />
-  <SolidColorBrush x:Key="UiTextBrush" Color="#1A1A1A" />
-  <SolidColorBrush x:Key="UiMutedBrush" Color="#5D5D5D" />
-  <SolidColorBrush x:Key="UiAccentBrush" Color="#005FB8" />
-  <SolidColorBrush x:Key="UiAccentFillBrush" Color="#005FB8" />
+  <SolidColorBrush x:Key="UiElevatedBrush" Color="#F7F9FA" />
+  <SolidColorBrush x:Key="UiHoverBrush" Color="#E7EEEF" />
+  <SolidColorBrush x:Key="UiBorderBrush" Color="#D5DEE2" />
+  <SolidColorBrush x:Key="UiTextBrush" Color="#1B2830" />
+  <SolidColorBrush x:Key="UiMutedBrush" Color="#5C6B73" />
+  <SolidColorBrush x:Key="UiAccentBrush" Color="#0F6E78" />
+  <SolidColorBrush x:Key="UiAccentFillBrush" Color="#0F6E78" />
   <SolidColorBrush x:Key="UiAccentTextBrush" Color="#FFFFFF" />
-  <SolidColorBrush x:Key="UiSelectedBrush" Color="#E8F3FC" />
-  <SolidColorBrush x:Key="UiSelectedBorderBrush" Color="#005FB8" />
-  <SolidColorBrush x:Key="TerminalBackgroundBrush" Color="#000000" />
-  <SolidColorBrush x:Key="TerminalTextBrush" Color="#00FF00" />
+  <SolidColorBrush x:Key="UiSelectedBrush" Color="#D7EBED" />
+  <SolidColorBrush x:Key="UiSelectedBorderBrush" Color="#0F6E78" />
+  <SolidColorBrush x:Key="NavBackgroundBrush" Color="#F7F9FA" />
+  <SolidColorBrush x:Key="NavTextBrush" Color="#1B2830" />
+  <SolidColorBrush x:Key="NavMutedBrush" Color="#5C6B73" />
+  <SolidColorBrush x:Key="TerminalBackgroundBrush" Color="#F4F7F8" />
+  <SolidColorBrush x:Key="TerminalTextBrush" Color="#1B2830" />
 </ResourceDictionary>

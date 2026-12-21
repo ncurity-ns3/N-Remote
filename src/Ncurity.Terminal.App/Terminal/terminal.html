@@ -9,14 +9,14 @@
       margin: 0;
       width: 100%;
       height: 100%;
-      background: #000000;
+      background: #161A1F;
       overflow: hidden;
     }
     .xterm, .xterm-viewport, .xterm-screen {
-      background: #000000 !important;
+      background: #161A1F !important;
     }
-    .xterm-viewport::-webkit-scrollbar { width: 10px; background: #000000; }
-    .xterm-viewport::-webkit-scrollbar-thumb { background: #36342e; }
+    .xterm-viewport::-webkit-scrollbar { width: 10px; background: #161A1F; }
+    .xterm-viewport::-webkit-scrollbar-thumb { background: #2A343B; }
   </style>
 </head>
 <body>
@@ -25,32 +25,33 @@
   <script src="addon-fit.js"></script>
   <script>
     const term = new Terminal({
+      allowProposedApi: true,
       cursorBlink: true,
       fontFamily: '"Cascadia Mono", Consolas, "Malgun Gothic", monospace',
       fontSize: 14,
       scrollback: 5000,
       theme: {
-        background: "#000000",
-        foreground: "#00ff00",
-        cursor: "#ffffff",
-        cursorAccent: "#000000",
-        selectionBackground: "#36342e",
-        black: "#36342e",
-        red: "#a56434",
-        green: "#008000",
-        yellow: "#999606",
-        blue: "#8d8d8d",
-        magenta: "#7b5175",
-        cyan: "#00a2c4",
-        white: "#cfd8d3",
-        brightBlack: "#535755",
-        brightRed: "#cf9e72",
-        brightGreen: "#1cc470",
-        brightYellow: "#e2e234",
-        brightBlue: "#2511d9",
-        brightMagenta: "#a97ead",
-        brightCyan: "#50ebfc",
-        brightWhite: "#eceeee"
+        background: "#161A1F",
+        foreground: "#E6EAEE",
+        cursor: "#7DD3C7",
+        cursorAccent: "#161A1F",
+        selectionBackground: "#2A3C44",
+        black: "#0E1216",
+        red: "#F97066",
+        green: "#6FCF97",
+        yellow: "#F2C94C",
+        blue: "#7AB8FF",
+        magenta: "#E0A3D4",
+        cyan: "#7DD3C7",
+        white: "#D5DCE3",
+        brightBlack: "#8B97A3",
+        brightRed: "#FF8A80",
+        brightGreen: "#8EE0B0",
+        brightYellow: "#F6D56B",
+        brightBlue: "#9CC8FF",
+        brightMagenta: "#EBB6E1",
+        brightCyan: "#9BE4DA",
+        brightWhite: "#F7F9FB"
       }
     });
     const fitAddon = new FitAddon.FitAddon();
@@ -74,11 +75,40 @@
 
     window.addEventListener("resize", function () { fitAddon.fit(); });
 
+    let highlightDecorations = [];
+    let currentBackground = "#161A1F";
+    window.ncuritySetTheme = function (theme) {
+      if (!theme) return;
+      currentBackground = theme.background || currentBackground;
+      document.documentElement.style.background = currentBackground;
+      document.body.style.background = currentBackground;
+      document.getElementById("terminal").style.background = currentBackground;
+      term.options.theme = theme;
+    };
     window.ncurityWrite = function (b64) {
       const bin = atob(b64);
       const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       term.write(bytes);
+    };
+    window.ncurityApplyHighlights = function (spans) {
+      highlightDecorations.forEach(function (d) { d.dispose(); });
+      highlightDecorations = [];
+      const buf = term.buffer.active;
+      const cursorAbs = buf.baseY + buf.cursorY;
+      (spans || []).forEach(function (span) {
+        const marker = term.registerMarker(span.line - cursorAbs);
+        if (!marker) return;
+        const deco = term.registerDecoration({
+          marker: marker,
+          x: span.start,
+          width: span.length,
+          foregroundColor: span.color,
+          backgroundColor: currentBackground
+        });
+        if (deco) highlightDecorations.push(deco);
+      });
+      return highlightDecorations.length;
     };
     window.ncurityClear = function () { term.clear(); term.focus(); };
     window.ncurityFocus = function () { term.focus(); };

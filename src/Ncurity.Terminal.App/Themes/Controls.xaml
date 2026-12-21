@@ -11,7 +11,7 @@
     <Setter Property="Foreground" Value="{DynamicResource UiTextBrush}" />
     <Setter Property="Background" Value="{DynamicResource UiElevatedBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource UiBorderBrush}" />
-    <Setter Property="Padding" Value="14,6" />
+    <Setter Property="Padding" Value="14,7" />
     <Setter Property="Margin" Value="0,0,8,0" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="FontSize" Value="13" />
@@ -22,7 +22,7 @@
                   Background="{TemplateBinding Background}"
                   BorderBrush="{TemplateBinding BorderBrush}"
                   BorderThickness="1"
-                  CornerRadius="6"
+                  CornerRadius="8"
                   Padding="{TemplateBinding Padding}">
             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Border>
@@ -51,24 +51,20 @@
   <Style TargetType="Menu">
     <Setter Property="Background" Value="{DynamicResource UiPanelBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource UiTextBrush}" />
-    <Setter Property="Padding" Value="6,2" />
+    <Setter Property="Padding" Value="10,4" />
+    <Setter Property="FontSize" Value="13" />
   </Style>
 
   <Style TargetType="MenuItem">
     <Setter Property="Foreground" Value="{DynamicResource UiTextBrush}" />
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Padding" Value="10,4" />
-  </Style>
-
-  <Style TargetType="ToolBar">
-    <Setter Property="Background" Value="{DynamicResource UiPanelBrush}" />
-    <Setter Property="Padding" Value="8,4" />
+    <Setter Property="Padding" Value="12,6" />
   </Style>
 
   <Style x:Key="ToolbarIconButton" TargetType="Button">
-    <Setter Property="Width" Value="28" />
-    <Setter Property="Height" Value="26" />
-    <Setter Property="Margin" Value="0,0,2,0" />
+    <Setter Property="Width" Value="32" />
+    <Setter Property="Height" Value="30" />
+    <Setter Property="Margin" Value="0,0,4,0" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="Transparent" />
@@ -81,7 +77,7 @@
                   Background="{TemplateBinding Background}"
                   BorderBrush="{TemplateBinding BorderBrush}"
                   BorderThickness="1"
-                  CornerRadius="4">
+                  CornerRadius="8">
             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Border>
           <ControlTemplate.Triggers>
@@ -106,15 +102,82 @@
 
   <Style TargetType="TreeViewItem">
     <Setter Property="Foreground" Value="{DynamicResource UiTextBrush}" />
-    <Setter Property="Padding" Value="2,1" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Margin" Value="0,1" />
     <Setter Property="IsExpanded" Value="True" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="TreeViewItem">
+          <StackPanel>
+            <Border x:Name="Bd"
+                    Background="Transparent"
+                    BorderBrush="Transparent"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="4,5"
+                    Margin="0,1">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="16" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <ToggleButton x:Name="Expander"
+                              Width="16"
+                              Height="16"
+                              Focusable="False"
+                              ClickMode="Press"
+                              IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}}"
+                              VerticalAlignment="Center">
+                  <ToggleButton.Template>
+                    <ControlTemplate TargetType="ToggleButton">
+                      <TextBlock x:Name="Arrow"
+                                 Text="&#xE76C;"
+                                 FontFamily="Segoe MDL2 Assets"
+                                 FontSize="10"
+                                 Foreground="{DynamicResource UiMutedBrush}"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center" />
+                      <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                          <Setter TargetName="Arrow" Property="Text" Value="&#xE70D;" />
+                        </Trigger>
+                      </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                  </ToggleButton.Template>
+                </ToggleButton>
+                <ContentPresenter Grid.Column="1"
+                                  ContentSource="Header"
+                                  VerticalAlignment="Center"
+                                  Margin="4,0,0,0" />
+              </Grid>
+            </Border>
+            <ItemsPresenter x:Name="ItemsHost" Margin="14,0,0,0" />
+          </StackPanel>
+          <ControlTemplate.Triggers>
+            <Trigger Property="HasItems" Value="False">
+              <Setter TargetName="Expander" Property="Visibility" Value="Hidden" />
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource UiHoverBrush}" />
+            </Trigger>
+            <Trigger Property="IsSelected" Value="True">
+              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource UiSelectedBrush}" />
+              <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource UiSelectedBorderBrush}" />
+            </Trigger>
+            <Trigger Property="IsExpanded" Value="False">
+              <Setter TargetName="ItemsHost" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
   </Style>
 
   <Style TargetType="TextBox">
     <Setter Property="Foreground" Value="{DynamicResource UiTextBrush}" />
     <Setter Property="Background" Value="{DynamicResource UiElevatedBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource UiBorderBrush}" />
-    <Setter Property="Padding" Value="8,5" />
+    <Setter Property="Padding" Value="8,6" />
     <Setter Property="FontSize" Value="13" />
   </Style>
 
@@ -122,13 +185,23 @@
     <Setter Property="Foreground" Value="{DynamicResource UiTextBrush}" />
     <Setter Property="Background" Value="{DynamicResource UiElevatedBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource UiBorderBrush}" />
-    <Setter Property="Padding" Value="6,4" />
+    <Setter Property="Padding" Value="8,5" />
     <Setter Property="FontSize" Value="13" />
   </Style>
 
   <Style TargetType="Label">
     <Setter Property="Foreground" Value="{DynamicResource UiTextBrush}" />
     <Setter Property="Padding" Value="0,0,0,4" />
+  </Style>
+
+  <Style TargetType="DataGrid">
+    <Setter Property="Background" Value="{DynamicResource UiPanelBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource UiTextBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource UiBorderBrush}" />
+    <Setter Property="RowBackground" Value="{DynamicResource UiPanelBrush}" />
+    <Setter Property="AlternatingRowBackground" Value="{DynamicResource UiElevatedBrush}" />
+    <Setter Property="GridLinesVisibility" Value="Horizontal" />
+    <Setter Property="HeadersVisibility" Value="Column" />
   </Style>
 
   <Style TargetType="ListBox">
@@ -152,7 +225,7 @@
                   BorderBrush="Transparent"
                   BorderThickness="1"
                   CornerRadius="8"
-                  Padding="10,8">
+                  Padding="12,9">
             <ContentPresenter />
           </Border>
           <ControlTemplate.Triggers>

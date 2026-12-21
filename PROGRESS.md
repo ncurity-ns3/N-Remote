@@ -306,3 +306,22 @@ WPF UI는 아직 빌드되지 않았다. 동작하지 않는 화면은 만들지
 | UI-24 | SFTP, RDP, Serial, 분할, 브로드캐스트 | NOT TESTED | 요구사항은 유지. 동작이 없어 버튼을 넣지 않음 |
 
 스크린샷: `media/wpf-new-session-empty.png`, `media/wpf-session-properties.png`, `media/wpf-dense-session-tree.png`. 창은 열어 두었다.
+
+## 14. 탐색 창과 터미널 색 맞춤
+
+- 일자: 2026-12-21
+- 브랜치: `cursor/phase-1-wpf-e787` (로컬, Push 없음)
+- 요구사항은 줄이지 않았다. `192.168.42.5`에는 연결하지 않았다.
+- 기본 화면은 어두운 탐색 창과 어두운 터미널을 같은 패널 계열로 맞춘다.
+- SJSONG Black은 보기 메뉴와 설정에서 고를 수 있다. 밝은 앱의 강제 기본값이 아니다.
+
+| ID | 항목 | 결과 | 근거 |
+| --- | --- | --- | --- |
+| UI-25 | 어두운 탐색 창과 터미널 색 맞춤 | PASS | 탐색 창 `#14191E`, 터미널 `#161A1F`, 도구 모음 `#171C21`. 스크린샷에서 셸이 앱과 같은 어두운 패널로 보임 |
+| UI-26 | SJSONG Black 선택 가능 | PASS | 보기-터미널 테마와 설정 창에 SJSONG Black 항목이 있음 |
+| UI-27 | 로컬 SSH 연결과 입력 | PASS | `로컬 시험`만 `127.0.0.1:2222`에 연결. `echo Active 127.0.0.1` 결과가 터미널에 표시됨 |
+| UI-28 | 밝은 테마 전환 | NOT TESTED | 이번 확인은 어두운 색 맞춤 화면만 촬영함 |
+| UI-29 | SFTP 드래그 이동 | NOT TESTED | SFTP 창 열기는 이전 실행에서 확인. 이번 화면에서는 드래그 이동을 다시 재지 않음 |
+| UI-30 | 한국어 IME / 복사 붙여넣기 | NOT TESTED | 이번에도 IME와 클립보드 실측 없음 |
+
+스크린샷: 프로젝트 저장소 `media/wpf-dark-nav-terminal.png`. 창은 열어 두었다.

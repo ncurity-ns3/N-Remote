@@ -1,0 +1,175 @@
+using System.IO;
+using System.Windows.Media;
+
+namespace Ncurity.Terminal.App;
+
+internal enum TerminalThemeMode
+{
+    FollowChrome,
+    Light,
+    Dark,
+    SjongBlack
+}
+
+internal sealed class TerminalPalette
+{
+    public required string Name { get; init; }
+    public required string Background { get; init; }
+    public required string Foreground { get; init; }
+    public required string Cursor { get; init; }
+    public required string CursorAccent { get; init; }
+    public required string SelectionBackground { get; init; }
+    public required string Black { get; init; }
+    public required string Red { get; init; }
+    public required string Green { get; init; }
+    public required string Yellow { get; init; }
+    public required string Blue { get; init; }
+    public required string Magenta { get; init; }
+    public required string Cyan { get; init; }
+    public required string White { get; init; }
+    public required string BrightBlack { get; init; }
+    public required string BrightRed { get; init; }
+    public required string BrightGreen { get; init; }
+    public required string BrightYellow { get; init; }
+    public required string BrightBlue { get; init; }
+    public required string BrightMagenta { get; init; }
+    public required string BrightCyan { get; init; }
+    public required string BrightWhite { get; init; }
+
+    public Color BackgroundColor => Parse(Background);
+    public Color ForegroundColor => Parse(Foreground);
+
+    private static Color Parse(string hex) => (Color)ColorConverter.ConvertFromString(hex)!;
+}
+
+internal static class TerminalTheme
+{
+    public static TerminalThemeMode Mode { get; private set; } = TerminalThemeMode.Dark;
+
+    public static readonly TerminalPalette Light = new()
+    {
+        Name = "NCURITY Light",
+        Background = "#F4F7F8",
+        Foreground = "#1B2830",
+        Cursor = "#0F6E78",
+        CursorAccent = "#F4F7F8",
+        SelectionBackground = "#C5E0E4",
+        Black = "#1B2830",
+        Red = "#B42318",
+        Green = "#0F7B4C",
+        Yellow = "#8A6A00",
+        Blue = "#175CD3",
+        Magenta = "#9E3A8A",
+        Cyan = "#0F6E78",
+        White = "#4B5563",
+        BrightBlack = "#667085",
+        BrightRed = "#D92D20",
+        BrightGreen = "#12B76A",
+        BrightYellow = "#B54708",
+        BrightBlue = "#2E90FA",
+        BrightMagenta = "#C11574",
+        BrightCyan = "#0E9384",
+        BrightWhite = "#111827"
+    };
+
+    public static readonly TerminalPalette Dark = new()
+    {
+        Name = "NCURITY Dark",
+        Background = "#161A1F",
+        Foreground = "#E6EAEE",
+        Cursor = "#7DD3C7",
+        CursorAccent = "#161A1F",
+        SelectionBackground = "#2A3C44",
+        Black = "#0E1216",
+        Red = "#F97066",
+        Green = "#6FCF97",
+        Yellow = "#F2C94C",
+        Blue = "#7AB8FF",
+        Magenta = "#E0A3D4",
+        Cyan = "#7DD3C7",
+        White = "#D5DCE3",
+        BrightBlack = "#8B97A3",
+        BrightRed = "#FF8A80",
+        BrightGreen = "#8EE0B0",
+        BrightYellow = "#F6D56B",
+        BrightBlue = "#9CC8FF",
+        BrightMagenta = "#EBB6E1",
+        BrightCyan = "#9BE4DA",
+        BrightWhite = "#F7F9FB"
+    };
+
+    public static readonly TerminalPalette SjongBlack = new()
+    {
+        Name = "SJSONG Black",
+        Background = "#000000",
+        Foreground = "#00FF00",
+        Cursor = "#FFFFFF",
+        CursorAccent = "#000000",
+        SelectionBackground = "#36342E",
+        Black = "#36342E",
+        Red = "#A56434",
+        Green = "#008000",
+        Yellow = "#999606",
+        Blue = "#8D8D8D",
+        Magenta = "#7B5175",
+        Cyan = "#00A2C4",
+        White = "#CFD8D3",
+        BrightBlack = "#535755",
+        BrightRed = "#CF9E72",
+        BrightGreen = "#1CC470",
+        BrightYellow = "#E2E234",
+        BrightBlue = "#2511D9",
+        BrightMagenta = "#A97EAD",
+        BrightCyan = "#50EBFC",
+        BrightWhite = "#ECEEEE"
+    };
+
+    public static TerminalPalette CurrentPalette()
+    {
+        return EffectiveMode() switch
+        {
+            TerminalThemeMode.Dark => Dark,
+            TerminalThemeMode.SjongBlack => SjongBlack,
+            _ => Light
+        };
+    }
+
+    public static TerminalThemeMode EffectiveMode()
+    {
+        if (Mode != TerminalThemeMode.FollowChrome) return Mode;
+        return ThemeManager.IsChromeLight() ? TerminalThemeMode.Light : TerminalThemeMode.Dark;
+    }
+
+    public static void LoadSavedMode()
+    {
+        try
+        {
+            var path = ModePath();
+            if (!File.Exists(path)) return;
+            if (Enum.TryParse<TerminalThemeMode>(File.ReadAllText(path).Trim(), out var mode))
+                Mode = mode;
+        }
+        catch
+        {
+        }
+    }
+
+    public static void SetMode(TerminalThemeMode mode)
+    {
+        Mode = mode;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(ModePath())!);
+            File.WriteAllText(ModePath(), mode.ToString());
+        }
+        catch
+        {
+        }
+    }
+
+    private static string ModePath() =>
+        Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "NCURITY Terminal",
+            "terminal-theme.txt");
+}

@@ -138,6 +138,12 @@ public sealed class SshShellConnection : IAsyncDisposable
         _shell.SetTerminalSize(new TerminalSize(columns, rows));
     }
 
+    public async Task<SftpSession> OpenSftpAsync(CancellationToken cancellationToken = default)
+    {
+        var sftp = await _client.OpenSftpClientAsync(cancellationToken).ConfigureAwait(false);
+        return new SftpSession(sftp);
+    }
+
     public async Task<string> ReadUntilAsync(string marker, TimeSpan timeout, CancellationToken cancellationToken = default)
     {
         if (_shell is null) throw new InvalidOperationException("Shell is not open.");

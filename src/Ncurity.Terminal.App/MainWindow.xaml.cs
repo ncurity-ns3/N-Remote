@@ -22,12 +22,16 @@ public partial class MainWindow : Window
     private double _sessionPaneWidth = 240;
     private bool _sessionPaneCollapsed;
     private SessionProfile? _selectedSession;
+    private HighlightEngine? _highlightEngine;
+    private SftpWindow? _sftpWindow;
 
     public MainWindow()
     {
         InitializeComponent();
         ConnectButton.IsEnabled = true;
         DisconnectButton.IsEnabled = false;
+        SyncThemeMenuChecks();
+        ApplyTerminalChrome();
     }
 
     private void ExitMenu_Click(object sender, RoutedEventArgs e) => Close();
@@ -43,18 +47,142 @@ public partial class MainWindow : Window
         var settings = new SettingsWindow { Owner = this };
         settings.ShowDialog();
         ApplyTitleBarTheme();
+        SyncThemeMenuChecks();
+        ApplyTerminalChrome();
+        _ = ApplyTerminalThemeAsync();
     }
 
-    private void NewSessionMenu_Click(object sender, RoutedEventArgs e) => EditSession(null);
+    private void AddSessionToolbar_Click(object sender, RoutedEventArgs e) => OpenSessionManager(startNewSession: true);
 
-    private void EditSessionMenu_Click(object sender, RoutedEventArgs e)
+    private void SessionManagerMenu_Click(object sender, RoutedEventArgs e) => OpenSessionManager(startNewSession: false);
+
+    private void OpenSessionManager(bool startNewSession)
     {
-        if (_selectedSession is null)
+        if (_store is null) return;
+        var manager = new SessionManagerWindow(_store, startNewSession) { Owner = this };
+        var connect = manager.ShowDialog() == true;
+        if (manager.SessionsChanged) ReloadSessions();
+        if (connect && manager.SessionToConnect is not null)
         {
-            StatusText.Text = "속성을 볼 세션을 선택하십시오.";
-            return;
+            ReloadSessions(manager.SessionToConnect.Id);
+            _selectedSession = manager.SessionToConnect;
+            ConnectButton_Click(this, new RoutedEventArgs());
         }
-        EditSession(_selectedSession);
+    }
+
+    private void HighlightMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (_store is null) return;
+        try
+        {
+            EnsureEjesProfile(_store);
+            var profile = _store.LoadHighlightProfile("ejes-original");
+            _highlightEngine = new HighlightEngine(profile);
+            var window = new HighlightProfileWindow(profile) { Owner = this };
+            window.ShowDialog();
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "하이라이트 프로필을 열지 못했습니다: " + ex.Message;
+        }
+    }
+
+    private void ThemeSystem_Click(object sender, RoutedEventArgs e) => ApplyChromeMode(ChromeThemeMode.System);
+
+    private void ThemeLight_Click(object sender, RoutedEventArgs e) => ApplyChromeMode(ChromeThemeMode.Light);
+
+    private void ThemeDark_Click(object sender, RoutedEventArgs e) => ApplyChromeMode(ChromeThemeMode.Dark);
+
+    private void TerminalFollow_Click(object sender, RoutedEventArgs e) => ApplyTerminalMode(TerminalThemeMode.FollowChrome);
+
+    private void TerminalLight_Click(object sender, RoutedEventArgs e) => ApplyTerminalMode(TerminalThemeMode.Light);
+
+    private void TerminalDark_Click(object sender, RoutedEventArgs e) => ApplyTerminalMode(TerminalThemeMode.Dark);
+
+    private void TerminalSjong_Click(object sender, RoutedEventArgs e) => ApplyTerminalMode(TerminalThemeMode.SjongBlack);
+
+    private void ApplyChromeMode(ChromeThemeMode mode)
+    {
+        ThemeManager.SetMode(mode);
+        ApplyTitleBarTheme();
+        SyncThemeMenuChecks();
+        ApplyTerminalChrome();
+        _ = ApplyTerminalThemeAsync();
+        StatusText.Text = mode switch
+        {
+            ChromeThemeMode.Light => "앱을 밝게로 바꿨습니다. 탐색 창과 터미널도 같은 밝기로 맞춥니다.",
+            ChromeThemeMode.Dark => "앱을 어둡게로 바꿨습니다. 탐색 창과 터미널도 같은 어두운 패널로 맞춥니다.",
+            _ => "앱이 Windows 시스템 설정을 따릅니다. 탐색 창과 터미널 색을 함께 맞춥니다."
+        };
+    }
+
+    private void ApplyTerminalMode(TerminalThemeMode mode)
+    {
+        TerminalTheme.SetMode(mode);
+        SyncThemeMenuChecks();
+        ApplyTerminalChrome();
+        _ = ApplyTerminalThemeAsync();
+        StatusText.Text = "터미널 테마: " + TerminalTheme.CurrentPalette().Name;
+    }
+
+    private void SyncThemeMenuChecks()
+    {
+        ThemeSystemMenuItem.IsChecked = ThemeManager.Mode == ChromeThemeMode.System;
+        ThemeLightMenuItem.IsChecked = ThemeManager.Mode == ChromeThemeMode.Light;
+        ThemeDarkMenuItem.IsChecked = ThemeManager.Mode == ChromeThemeMode.Dark;
+        TerminalFollowMenuItem.IsChecked = TerminalTheme.Mode == TerminalThemeMode.FollowChrome;
+        TerminalLightMenuItem.IsChecked = TerminalTheme.Mode == TerminalThemeMode.Light;
+        TerminalDarkMenuItem.IsChecked = TerminalTheme.Mode == TerminalThemeMode.Dark;
+        TerminalSjongMenuItem.IsChecked = TerminalTheme.Mode == TerminalThemeMode.SjongBlack;
+    }
+
+    private void ApplyTerminalChrome()
+    {
+        var palette = TerminalTheme.CurrentPalette();
+        var background = new System.Windows.Media.SolidColorBrush(palette.BackgroundColor);
+        var foreground = new System.Windows.Media.SolidColorBrush(palette.ForegroundColor);
+        TerminalHost.Background = background;
+        TerminalPlaceholder.Foreground = foreground;
+        TerminalView.DefaultBackgroundColor = System.Drawing.Color.FromArgb(
+            palette.BackgroundColor.R,
+            palette.BackgroundColor.G,
+            palette.BackgroundColor.B);
+    }
+
+    private async Task ApplyTerminalThemeAsync()
+    {
+        if (TerminalView.CoreWebView2 is null) return;
+        var palette = TerminalTheme.CurrentPalette();
+        var payload = JsonSerializer.Serialize(new
+        {
+            background = palette.Background,
+            foreground = palette.Foreground,
+            cursor = palette.Cursor,
+            cursorAccent = palette.CursorAccent,
+            selectionBackground = palette.SelectionBackground,
+            black = palette.Black,
+            red = palette.Red,
+            green = palette.Green,
+            yellow = palette.Yellow,
+            blue = palette.Blue,
+            magenta = palette.Magenta,
+            cyan = palette.Cyan,
+            white = palette.White,
+            brightBlack = palette.BrightBlack,
+            brightRed = palette.BrightRed,
+            brightGreen = palette.BrightGreen,
+            brightYellow = palette.BrightYellow,
+            brightBlue = palette.BrightBlue,
+            brightMagenta = palette.BrightMagenta,
+            brightCyan = palette.BrightCyan,
+            brightWhite = palette.BrightWhite
+        });
+        await TerminalView.CoreWebView2.ExecuteScriptAsync($"window.ncuritySetTheme({payload})");
+    }
+
+    private void StatusBarMenu_Click(object sender, RoutedEventArgs e)
+    {
+        StatusBar.Visibility = StatusBarMenuItem.IsChecked ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void SessionTree_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
@@ -162,8 +290,11 @@ public partial class MainWindow : Window
         const int wmThemeChanged = 0x031A;
         if (msg is wmSettingChange or wmThemeChanged)
         {
-            ThemeManager.ApplySystemTheme();
+            if (ThemeManager.Mode == ChromeThemeMode.System)
+                ThemeManager.ApplySystemTheme();
             ApplyTitleBarTheme();
+            ApplyTerminalChrome();
+            _ = ApplyTerminalThemeAsync();
         }
         return IntPtr.Zero;
     }
@@ -171,7 +302,7 @@ public partial class MainWindow : Window
     private void ApplyTitleBarTheme()
     {
         var hwnd = new WindowInteropHelper(this).Handle;
-        var dark = ThemeManager.IsSystemLightTheme() ? 0 : 1;
+        var dark = ThemeManager.IsChromeLight() ? 0 : 1;
         _ = DwmSetWindowAttribute(hwnd, 20, ref dark, sizeof(int));
         var round = 2;
         _ = DwmSetWindowAttribute(hwnd, 33, ref round, sizeof(int));
@@ -187,6 +318,9 @@ public partial class MainWindow : Window
 
         _store = new SqliteTerminalStore(AppPaths.DatabasePath);
         EnsureLocalLabSession(_store);
+        EnsureEjesProfile(_store);
+        if (_store.ListHighlightProfiles().Any(p => p.Id == "ejes-original"))
+            _highlightEngine = new HighlightEngine(_store.LoadHighlightProfile("ejes-original"));
         ReloadSessions();
         AssertNoPasswordColumn(_store);
 
@@ -200,7 +334,7 @@ public partial class MainWindow : Window
                 "NCURITY Terminal",
                 "WebView2");
             var env = await CoreWebView2Environment.CreateAsync(userDataFolder: userData);
-            TerminalView.DefaultBackgroundColor = System.Drawing.Color.Black;
+            ApplyTerminalChrome();
             await TerminalView.EnsureCoreWebView2Async(env);
             TerminalView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = true;
             TerminalView.CoreWebView2.Settings.AreDevToolsEnabled = false;
@@ -298,6 +432,19 @@ public partial class MainWindow : Window
         });
     }
 
+    private static void EnsureEjesProfile(SqliteTerminalStore store)
+    {
+        if (store.ListHighlightProfiles().Any(p => p.Id == "ejes-original")) return;
+        var path = AppPaths.EjesHighlightPath;
+        if (path is null) return;
+        var before = File.ReadAllBytes(path);
+        var profile = HlsImporter.ImportOriginal(path, "ejes-original", "Ejes Original");
+        var after = File.ReadAllBytes(path);
+        if (!before.AsSpan().SequenceEqual(after))
+            throw new InvalidOperationException("Import modified the original HLS file.");
+        store.SaveHighlightProfile(profile);
+    }
+
     private static void AssertNoPasswordColumn(SqliteTerminalStore store)
     {
         var columns = store.SessionColumnNames();
@@ -349,8 +496,13 @@ public partial class MainWindow : Window
                 _store.SaveKnownHost(session.Host, session.Port, _connection.ServerFingerprintSha256);
 
             await _connection.OpenShellAsync();
+            _outputLog.Clear();
+            if (TerminalView.CoreWebView2 is not null)
+                await TerminalView.CoreWebView2.ExecuteScriptAsync("window.ncurityClear()");
             TerminalPlaceholder.Visibility = Visibility.Collapsed;
             DisconnectButton.IsEnabled = true;
+            SftpButton.IsEnabled = true;
+            SftpMenuItem.IsEnabled = true;
             StatusText.Text = $"연결됨  {session.Username}@{session.Host}:{session.Port}  지문 {_connection.ServerFingerprintSha256}";
             WriteEvidence("connected.txt", StatusText.Text);
 
@@ -386,6 +538,42 @@ public partial class MainWindow : Window
         }
         DisconnectButton.IsEnabled = false;
         ConnectButton.IsEnabled = true;
+        SftpButton.IsEnabled = false;
+        SftpMenuItem.IsEnabled = false;
+        if (_sftpWindow is not null)
+        {
+            _sftpWindow.Close();
+            _sftpWindow = null;
+        }
+    }
+
+    private async void SftpButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_connection is null)
+        {
+            StatusText.Text = "SFTP는 SSH 연결 후에 열 수 있습니다.";
+            return;
+        }
+
+        try
+        {
+            var local = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                "ncurity-windows-lab",
+                "sftp-local");
+            Directory.CreateDirectory(local);
+            var sftp = await _connection.OpenSftpAsync();
+            _sftpWindow = new SftpWindow(sftp, local) { Owner = this };
+            _sftpWindow.Closed += (_, _) => _sftpWindow = null;
+            _sftpWindow.Show();
+            StatusText.Text = "SFTP를 열었습니다. SSH 셸은 유지됩니다.";
+            WriteEvidence("sftp-open.txt", "opened-on-existing-ssh");
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "SFTP를 열지 못했습니다: " + ex.Message;
+            WriteEvidence("sftp-error.txt", ex.ToString());
+        }
     }
 
     private async Task ReadLoopAsync(CancellationToken cancellationToken)
@@ -403,6 +591,7 @@ public partial class MainWindow : Window
                     _outputLog.Append(text);
                     WriteEvidence("terminal-output.txt", _outputLog.ToString());
                     await WriteTerminalAsync(chunk);
+                    await ApplyHighlightsAsync();
                 }
                 if (eof) break;
             }
@@ -429,6 +618,7 @@ public partial class MainWindow : Window
                 case "ready":
                     _terminalReady = true;
                     WriteEvidence("terminal-ready.txt", "ready");
+                    await ApplyTerminalThemeAsync();
                     break;
                 case "input":
                     if (_connection is { IsShellOpen: true })
@@ -476,6 +666,43 @@ public partial class MainWindow : Window
         }).Task.Unwrap();
     }
 
+    private async Task ApplyHighlightsAsync()
+    {
+        if (_highlightEngine is null || !_terminalReady || TerminalView.CoreWebView2 is null) return;
+        try
+        {
+            await Dispatcher.InvokeAsync(async () =>
+            {
+                var json = await TerminalView.CoreWebView2.ExecuteScriptAsync("window.ncuritySnapshot()");
+                var text = JsonSerializer.Deserialize<string>(json) ?? "";
+                var spans = _highlightEngine.HighlightVisible(text);
+                var mapped = new List<object>();
+                var line = 0;
+                var col = 0;
+                var index = 0;
+                foreach (var span in spans)
+                {
+                    while (index < span.Start && index < text.Length)
+                    {
+                        if (text[index] == '\n') { line++; col = 0; }
+                        else col++;
+                        index++;
+                    }
+                    mapped.Add(new { line, start = col, length = span.Length, color = span.ColorHex });
+                }
+                var payload = JsonSerializer.Serialize(mapped);
+                var countJson = await TerminalView.CoreWebView2.ExecuteScriptAsync($"window.ncurityApplyHighlights({payload})");
+                WriteEvidence("highlight-spans.txt", spans.Count + Environment.NewLine + string.Join(Environment.NewLine, spans.Select(s => s.Keyword + " " + s.ColorHex)));
+                WriteEvidence("highlight-applied.txt", countJson);
+                WriteEvidence("highlight-snapshot.txt", text);
+            }).Task.Unwrap();
+        }
+        catch (Exception ex)
+        {
+            WriteEvidence("highlight-error.txt", ex.ToString());
+        }
+    }
+
     private async Task FocusTerminalAsync()
     {
         if (TerminalView.CoreWebView2 is null) return;
@@ -498,7 +725,7 @@ public partial class MainWindow : Window
             Width = 360,
             Height = 160,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Background = System.Windows.Media.Brushes.Black,
+            Background = (System.Windows.Media.Brush)Application.Current.FindResource("UiPanelBrush"),
             ResizeMode = ResizeMode.NoResize
         };
         var box = new System.Windows.Controls.PasswordBox { Margin = new Thickness(16) };

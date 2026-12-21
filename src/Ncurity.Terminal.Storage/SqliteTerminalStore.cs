@@ -176,6 +176,16 @@ public sealed class SqliteTerminalStore : IDisposable
         tx.Commit();
     }
 
+    public IReadOnlyList<(string Id, string Name)> ListHighlightProfiles()
+    {
+        using var cmd = _connection.CreateCommand();
+        cmd.CommandText = "SELECT id, name FROM highlight_profiles ORDER BY name;";
+        using var reader = cmd.ExecuteReader();
+        var list = new List<(string Id, string Name)>();
+        while (reader.Read()) list.Add((reader.GetString(0), reader.GetString(1)));
+        return list;
+    }
+
     public HighlightProfile LoadHighlightProfile(string profileId)
     {
         using var profileCmd = _connection.CreateCommand();
