@@ -1,7 +1,9 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Interop;
 using Microsoft.Web.WebView2.Core;
 using Ncurity.Terminal;
 using Ncurity.Terminal.Ssh;
@@ -24,6 +26,40 @@ public partial class MainWindow : Window
         DisconnectButton.IsEnabled = false;
     }
 
+    private HwndSource? _hwndSource;
+
+    private void Window_SourceInitialized(object? sender, EventArgs e)
+    {
+        ApplyTitleBarTheme();
+        var hwnd = new WindowInteropHelper(this).Handle;
+        _hwndSource = HwndSource.FromHwnd(hwnd);
+        _hwndSource?.AddHook(WndProc);
+    }
+
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int wmSettingChange = 0x001A;
+        const int wmThemeChanged = 0x031A;
+        if (msg is wmSettingChange or wmThemeChanged)
+        {
+            ThemeManager.ApplySystemTheme();
+            ApplyTitleBarTheme();
+        }
+        return IntPtr.Zero;
+    }
+
+    private void ApplyTitleBarTheme()
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        var dark = ThemeManager.IsSystemLightTheme() ? 0 : 1;
+        _ = DwmSetWindowAttribute(hwnd, 20, ref dark, sizeof(int));
+        var round = 2;
+        _ = DwmSetWindowAttribute(hwnd, 33, ref round, sizeof(int));
+    }
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
     private async void Window_Loaded(object sender, RoutedEventArgs e)
     {
         Directory.CreateDirectory(AppPaths.EvidenceDirectory);
@@ -44,6 +80,7 @@ public partial class MainWindow : Window
                 "NCURITY Terminal",
                 "WebView2");
             var env = await CoreWebView2Environment.CreateAsync(userDataFolder: userData);
+            TerminalView.DefaultBackgroundColor = System.Drawing.Color.Black;
             await TerminalView.EnsureCoreWebView2Async(env);
             TerminalView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = true;
             TerminalView.CoreWebView2.Settings.AreDevToolsEnabled = false;
@@ -72,6 +109,7 @@ public partial class MainWindow : Window
         if (_store is null) return;
         var items = _store.ListSessions().Select(s => new SessionListItem { Session = s }).ToList();
         SessionList.ItemsSource = items;
+        SessionCountText.Text = items.Count + "개";
         if (items.Count > 0) SessionList.SelectedIndex = 0;
     }
 

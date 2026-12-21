@@ -10,6 +10,7 @@ public partial class App : Application
         var korean = new CultureInfo("ko-KR");
         CultureInfo.DefaultThreadCurrentCulture = korean;
         CultureInfo.DefaultThreadCurrentUICulture = korean;
+        ThemeManager.ApplySystemTheme();
         base.OnStartup(e);
     }
 }

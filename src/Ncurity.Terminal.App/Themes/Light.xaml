@@ -1,0 +1,18 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Light application chrome. Terminal stays SJSONG Black 1. -->
+  <SolidColorBrush x:Key="UiBackgroundBrush" Color="#F3F3F3" />
+  <SolidColorBrush x:Key="UiPanelBrush" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="UiElevatedBrush" Color="#F9F9F9" />
+  <SolidColorBrush x:Key="UiHoverBrush" Color="#F0F0F0" />
+  <SolidColorBrush x:Key="UiBorderBrush" Color="#E5E5E5" />
+  <SolidColorBrush x:Key="UiTextBrush" Color="#1A1A1A" />
+  <SolidColorBrush x:Key="UiMutedBrush" Color="#5D5D5D" />
+  <SolidColorBrush x:Key="UiAccentBrush" Color="#005FB8" />
+  <SolidColorBrush x:Key="UiAccentFillBrush" Color="#005FB8" />
+  <SolidColorBrush x:Key="UiAccentTextBrush" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="UiSelectedBrush" Color="#E8F3FC" />
+  <SolidColorBrush x:Key="UiSelectedBorderBrush" Color="#005FB8" />
+  <SolidColorBrush x:Key="TerminalBackgroundBrush" Color="#000000" />
+  <SolidColorBrush x:Key="TerminalTextBrush" Color="#00FF00" />
+</ResourceDictionary>

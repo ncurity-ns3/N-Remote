@@ -241,3 +241,10 @@ WPF UI는 아직 빌드되지 않았다. 동작하지 않는 화면은 만들지
 | WPF-10 | DPAPI / Credential Manager | NOT TESTED | 이번 셸은 공개키 경로만 사용. DPAPI 코드 없음 |
 
 스크린샷: 프로젝트 저장소 `media/wpf-ssh-output.png`
+
+## 10. 앱 크롬 테마
+
+- 앱 크롬과 SSH 터미널 테마를 분리했다.
+- SJSONG Black 1은 터미널에만 적용한다. 배경 `000000`, 글자 `00ff00`.
+- 앱 크롬은 Windows `AppsUseLightTheme`를 따른다. 밝은 화면과 어두운 화면을 모두 제공한다.
+- 현재 시스템 설정은 밝은 테마이다. 창은 밝은 크롬으로 열어 두었다.

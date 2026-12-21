@@ -7,45 +7,68 @@
         MinHeight="520" MinWidth="860"
         WindowStartupLocation="CenterScreen"
         Loaded="Window_Loaded"
-        Closed="Window_Closed">
+        Closed="Window_Closed"
+        SourceInitialized="Window_SourceInitialized">
   <DockPanel>
-    <Border DockPanel.Dock="Top" Background="{StaticResource UiPanelBrush}" BorderBrush="{StaticResource UiBorderBrush}" BorderThickness="0,0,0,1" Padding="12,10">
+    <Border DockPanel.Dock="Top" Background="{DynamicResource UiPanelBrush}" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="0,0,0,1" Padding="16,10">
       <DockPanel>
-        <TextBlock Text="NCURITY Terminal" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource UiAccentBrush}" VerticalAlignment="Center" />
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-          <Button x:Name="ConnectButton" Content="연결" Click="ConnectButton_Click" AutomationProperties.Name="연결" />
-          <Button x:Name="DisconnectButton" Content="연결 끊기" Click="DisconnectButton_Click" AutomationProperties.Name="연결 끊기" />
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <Border Width="10" Height="10" CornerRadius="5" Background="{DynamicResource UiAccentBrush}" Margin="0,0,10,0" VerticalAlignment="Center" />
+          <StackPanel>
+            <TextBlock Text="NCURITY Terminal" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource UiTextBrush}" />
+            <TextBlock Text="로컬 세션" FontSize="11" Foreground="{DynamicResource UiMutedBrush}" />
+          </StackPanel>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+          <Button x:Name="ConnectButton" Content="연결" Style="{DynamicResource PrimaryButton}" Click="ConnectButton_Click" AutomationProperties.Name="연결" />
+          <Button x:Name="DisconnectButton" Content="연결 끊기" Click="DisconnectButton_Click" AutomationProperties.Name="연결 끊기" Margin="0" />
         </StackPanel>
       </DockPanel>
     </Border>
 
-    <Border DockPanel.Dock="Bottom" Background="{StaticResource UiPanelBrush}" BorderBrush="{StaticResource UiBorderBrush}" BorderThickness="0,1,0,0" Padding="12,8">
-      <TextBlock x:Name="StatusText" AutomationProperties.Name="상태" Text="시작 시 자동 연결하지 않습니다." Foreground="{StaticResource UiMutedBrush}" />
+    <Border DockPanel.Dock="Bottom" Background="{DynamicResource UiPanelBrush}" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="0,1,0,0" Padding="16,7">
+      <TextBlock x:Name="StatusText" AutomationProperties.Name="상태" Text="시작 시 자동 연결하지 않습니다." Foreground="{DynamicResource UiMutedBrush}" FontSize="12" />
     </Border>
 
-    <Grid>
+    <Grid Background="{DynamicResource UiBackgroundBrush}">
       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="280" />
+        <ColumnDefinition Width="268" />
         <ColumnDefinition Width="*" />
       </Grid.ColumnDefinitions>
 
-      <Border Grid.Column="0" Background="{StaticResource UiPanelBrush}" BorderBrush="{StaticResource UiBorderBrush}" BorderThickness="0,0,1,0" Padding="10">
+      <Border Grid.Column="0" Background="{DynamicResource UiPanelBrush}" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="0,0,1,0" Padding="12,12,12,10">
         <DockPanel>
-          <TextBlock DockPanel.Dock="Top" Text="세션" FontWeight="SemiBold" Margin="0,0,0,8" Foreground="{StaticResource UiAccentBoldBrush}" />
-          <TextBlock DockPanel.Dock="Bottom" Text="로컬 시험 서버 127.0.0.1:2222 만 연결합니다." TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{StaticResource UiMutedBrush}" />
-          <ListBox x:Name="SessionList" AutomationProperties.Name="세션 목록" DisplayMemberPath="DisplayName" />
+          <DockPanel DockPanel.Dock="Top" Margin="2,0,2,10">
+            <TextBlock Text="세션" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource UiTextBrush}" VerticalAlignment="Center" />
+            <TextBlock x:Name="SessionCountText" DockPanel.Dock="Right" Text="" FontSize="11" Foreground="{DynamicResource UiMutedBrush}" VerticalAlignment="Center" HorizontalAlignment="Right" />
+          </DockPanel>
+          <TextBlock DockPanel.Dock="Bottom" Text="연결은 127.0.0.1:2222 만 허용합니다." TextWrapping="Wrap" Margin="2,10,2,0" FontSize="11" Foreground="{DynamicResource UiMutedBrush}" />
+          <ListBox x:Name="SessionList" AutomationProperties.Name="세션 목록">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <StackPanel>
+                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource UiTextBrush}" />
+                  <TextBlock Text="{Binding Endpoint}" FontSize="11" Margin="0,2,0,0" Foreground="{DynamicResource UiMutedBrush}" />
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
         </DockPanel>
       </Border>
 
-      <Grid Grid.Column="1" Background="{StaticResource TerminalBackgroundBrush}">
-        <wv2:WebView2 x:Name="TerminalView" AutomationProperties.Name="SSH 터미널" />
-        <TextBlock x:Name="TerminalPlaceholder"
-                   Text="세션을 선택한 뒤 연결을 누르십시오."
-                   Foreground="{StaticResource TerminalTextBrush}"
-                   HorizontalAlignment="Center"
-                   VerticalAlignment="Center"
-                   IsHitTestVisible="False" />
-      </Grid>
+      <Border Grid.Column="1" Margin="10" Background="#000000" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="1">
+        <Grid Background="#000000">
+          <wv2:WebView2 x:Name="TerminalView"
+                        AutomationProperties.Name="SSH 터미널"
+                        DefaultBackgroundColor="Black" />
+          <TextBlock x:Name="TerminalPlaceholder"
+                     Text="세션을 선택한 뒤 연결을 누르십시오."
+                     Foreground="#00FF00"
+                     HorizontalAlignment="Center"
+                     VerticalAlignment="Center"
+                     IsHitTestVisible="False" />
+        </Grid>
+      </Border>
     </Grid>
   </DockPanel>
 </Window>
