@@ -278,10 +278,6 @@
     </Setter>
   </Style>
 
-  <Style x:Key="TabBarStrokeIcon" TargetType="Path" BasedOn="{StaticResource StrokeIcon}">
-    <Setter Property="Stroke" Value="{DynamicResource TabBarTextBrush}" />
-  </Style>
-
   <Style x:Key="TabAddButton" TargetType="Button">
     <Setter Property="Width" Value="32" />
     <Setter Property="Height" Value="30" />

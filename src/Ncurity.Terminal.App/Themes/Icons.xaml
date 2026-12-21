@@ -16,6 +16,9 @@
     <Setter Property="Height" Value="14" />
     <Setter Property="Stroke" Value="{DynamicResource UiMutedBrush}" />
   </Style>
+  <Style x:Key="TabBarStrokeIcon" TargetType="Path" BasedOn="{StaticResource StrokeIcon}">
+    <Setter Property="Stroke" Value="{DynamicResource TabBarTextBrush}" />
+  </Style>
 
   <Geometry x:Key="IconSidebar">M4,5.5 H20 A1.5,1.5 0 0 1 21.5,7 V17 A1.5,1.5 0 0 1 20,18.5 H4 A1.5,1.5 0 0 1 2.5,17 V7 A1.5,1.5 0 0 1 4,5.5 Z M9,5.5 V18.5</Geometry>
   <Geometry x:Key="IconPlus">M12,5 V19 M5,12 H19</Geometry>
