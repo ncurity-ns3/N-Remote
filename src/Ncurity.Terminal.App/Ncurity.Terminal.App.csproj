@@ -7,6 +7,7 @@
     <RootNamespace>Ncurity.Terminal.App</RootNamespace>
     <AssemblyName>NcurityTerminal</AssemblyName>
     <ApplicationTitle>NCURITY Terminal</ApplicationTitle>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
