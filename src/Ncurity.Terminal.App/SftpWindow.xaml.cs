@@ -84,21 +84,34 @@ public partial class SftpWindow : Window
         }
     }
 
+    private void LocalList_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e) => CaptureDragStart(LocalList, e);
+    private void RemoteList_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e) => CaptureDragStart(RemoteList, e);
     private void LocalList_PreviewMouseMove(object sender, MouseEventArgs e) => StartDrag(LocalList, e);
     private void RemoteList_PreviewMouseMove(object sender, MouseEventArgs e) => StartDrag(RemoteList, e);
 
+    private void CaptureDragStart(ListBox list, MouseButtonEventArgs e)
+    {
+        _dragStart = e.GetPosition(null);
+        _dragItem = ItemFromPoint(list, e.GetPosition(list)) ?? list.SelectedItem as FileItem;
+    }
+
     private void StartDrag(ListBox list, MouseEventArgs e)
     {
-        if (e.LeftButton != MouseButtonState.Pressed)
-        {
-            _dragStart = e.GetPosition(null);
-            _dragItem = list.SelectedItem as FileItem;
-            return;
-        }
+        if (e.LeftButton != MouseButtonState.Pressed) return;
         var pos = e.GetPosition(null);
-        if (Math.Abs(pos.X - _dragStart.X) < 4 && Math.Abs(pos.Y - _dragStart.Y) < 4) return;
+        if (Math.Abs(pos.X - _dragStart.X) < 6 && Math.Abs(pos.Y - _dragStart.Y) < 6) return;
         if (_dragItem is null || _dragItem.IsDirectory) return;
-        DragDrop.DoDragDrop(list, _dragItem, DragDropEffects.Move);
+        var item = _dragItem;
+        _dragItem = null;
+        DragDrop.DoDragDrop(list, item, DragDropEffects.Move);
+    }
+
+    private static FileItem? ItemFromPoint(ListBox list, Point point)
+    {
+        var element = list.InputHitTest(point) as DependencyObject;
+        while (element is not null && element is not ListBoxItem)
+            element = System.Windows.Media.VisualTreeHelper.GetParent(element);
+        return (element as ListBoxItem)?.DataContext as FileItem;
     }
 
     private void List_DragOver(object sender, DragEventArgs e)
@@ -139,30 +152,40 @@ public partial class SftpWindow : Window
             if (!item.IsRemote && !targetRemote)
             {
                 var dest = Path.Combine(targetDir, fileName);
-                if (!string.Equals(item.Path, dest, StringComparison.OrdinalIgnoreCase))
-                    File.Move(item.Path, dest);
+                if (string.Equals(item.Path, dest, StringComparison.OrdinalIgnoreCase)) return;
+                if (File.Exists(dest)) throw new InvalidOperationException("대상에 같은 이름의 파일이 있습니다.");
+                File.Move(item.Path, dest);
             }
             else if (item.IsRemote && targetRemote)
             {
                 var dest = SftpSession.Combine(targetDir, fileName);
-                if (!string.Equals(item.Path, dest, StringComparison.Ordinal))
-                    await _sftp.RenameAsync(item.Path, dest);
+                if (string.Equals(item.Path, dest, StringComparison.Ordinal)) return;
+                if (await _sftp.ExistsAsync(dest)) throw new InvalidOperationException("대상에 같은 이름의 파일이 있습니다.");
+                await _sftp.RenameAsync(item.Path, dest);
+                if (await _sftp.ExistsAsync(item.Path) || !await _sftp.ExistsAsync(dest))
+                    throw new InvalidOperationException("원격 이동이 끝나지 않았습니다.");
             }
             else if (!item.IsRemote && targetRemote)
             {
                 var dest = SftpSession.Combine(targetDir, fileName);
+                if (await _sftp.ExistsAsync(dest)) throw new InvalidOperationException("대상에 같은 이름의 파일이 있습니다.");
                 await _sftp.UploadAsync(item.Path, dest);
                 if (!await _sftp.ExistsAsync(dest))
                     throw new InvalidOperationException("원격에 파일이 도착하지 않아 원본을 지우지 않았습니다.");
                 File.Delete(item.Path);
+                if (File.Exists(item.Path))
+                    throw new InvalidOperationException("원격 전송은 끝났지만 로컬 원본을 지우지 못했습니다.");
             }
             else
             {
                 var dest = Path.Combine(targetDir, fileName);
+                if (File.Exists(dest)) throw new InvalidOperationException("대상에 같은 이름의 파일이 있습니다.");
                 await _sftp.DownloadAsync(item.Path, dest);
                 if (!File.Exists(dest))
                     throw new InvalidOperationException("로컬에 파일이 도착하지 않아 원본을 지우지 않았습니다.");
                 await _sftp.DeleteFileAsync(item.Path);
+                if (await _sftp.ExistsAsync(item.Path))
+                    throw new InvalidOperationException("로컬 전송은 끝났지만 원격 원본을 지우지 못했습니다.");
             }
 
             StatusText.Text = "이동했습니다: " + fileName;

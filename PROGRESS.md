@@ -351,3 +351,21 @@ WPF UI는 아직 빌드되지 않았다. 동작하지 않는 화면은 만들지
 | UI-43 | MFA 장치, agent, jump, proxy, 포워딩, Serial, RDP, 분할, 설치 관리자 | NOT TESTED | 요구사항은 유지. 동작하지 않는 버튼은 넣지 않음 |
 
 스크린샷: `media/wpf-ncurity-light-final.png`, `media/wpf-ncurity-dark.png`, `media/wpf-folder-rename.png`, `media/wpf-folder-move.png`, `media/wpf-broadcast-targets.png`, `media/wpf-broadcast-confirm.png`, `media/wpf-broadcast-sent.png`, `media/wpf-start-ssh.png`, `media/wpf-ki-connected.png`, `media/wpf-start-sftp.png`.
+
+## 16. NCURITY 화면 정리, SFTP 이동, 한국어 IME
+
+- 일자: 2026-12-21
+- 브랜치: `cursor/phase-1-wpf-e787` (로컬, Push 없음)
+- 사용자 데스크톱은 건드리지 않았다. 마우스, 키 입력, 창 앞으로 가져오기, 새 창 실행을 하지 않았다.
+- 이미 열려 있던 창은 그대로 두었다. pid `39620`, 제목 `NCURITY Terminal`. 이 창은 다시 그리기 전 화면이다.
+- 연결 검증은 로컬 `127.0.0.1:2222`만 사용했다. `192.168.42.5`에는 연결하지 않았다.
+
+| ID | 항목 | 결과 | 근거 |
+| --- | --- | --- | --- |
+| UI-44 | NCURITY 화면 정리 코드 | PASS | 선 아이콘, 파란 강조, 시작 명령 칸, 어두운 셸 패널. Release 빌드 오류 0 |
+| UI-45 | 새 화면 스크린샷 | NOT TESTED | 창을 앞으로 가져오거나 다시 실행하지 않음 |
+| UI-46 | SFTP를 현재 SSH에서 열고 파일 이동 | PASS | 같은 SSH에서 SFTP를 연 뒤 로컬→원격, 원격→로컬, 원격 이름 바꾸기. 원본은 대상이 생긴 뒤에만 삭제. 이후 셸 `SFTP_SHELL_STILL_OPEN` |
+| UI-47 | SFTP 드래그로 이동 | NOT TESTED | 드래그는 마우스 조작이 필요해 이번 데스크톱 제한에서 재지 않음 |
+| UI-48 | 한국어 IME | NOT TESTED | 키 입력이 필요해 이번 실측 없음. 터미널은 xterm helper textarea와 composition 이벤트를 유지 |
+| UI-49 | 한국어 복사/붙여넣기 | NOT TESTED | 클립보드 실측 없음. 도구 메뉴에 터미널 복사/붙여넣기/모두 선택을 연결함 |
+| UI-50 | Serial, RDP 버튼 | PASS | 동작하지 않는 Serial/RDP 버튼은 넣지 않음 |

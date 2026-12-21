@@ -1,0 +1,37 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Style x:Key="StrokeIcon" TargetType="Path">
+    <Setter Property="StrokeThickness" Value="1.6" />
+    <Setter Property="StrokeStartLineCap" Value="Round" />
+    <Setter Property="StrokeEndLineCap" Value="Round" />
+    <Setter Property="StrokeLineJoin" Value="Round" />
+    <Setter Property="Fill" Value="Transparent" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Width" Value="16" />
+    <Setter Property="Height" Value="16" />
+    <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+  </Style>
+  <Style x:Key="MenuStrokeIcon" TargetType="Path" BasedOn="{StaticResource StrokeIcon}">
+    <Setter Property="Width" Value="14" />
+    <Setter Property="Height" Value="14" />
+    <Setter Property="Stroke" Value="{DynamicResource UiMutedBrush}" />
+  </Style>
+
+  <Geometry x:Key="IconSidebar">M4,5 H20 V19 H4 Z M9,5 V19</Geometry>
+  <Geometry x:Key="IconPlus">M12,5 V19 M5,12 H19</Geometry>
+  <Geometry x:Key="IconSessions">M5,7 H19 M5,12 H19 M5,17 H14</Geometry>
+  <Geometry x:Key="IconConnect">M8,12 H16 M13,8 L17,12 L13,16 M5,6 V18</Geometry>
+  <Geometry x:Key="IconDisconnect">M7,7 L17,17 M17,7 L7,17</Geometry>
+  <Geometry x:Key="IconFolder">M4,8 H10 L12,10 H20 V18 H4 Z</Geometry>
+  <Geometry x:Key="IconBroadcast">M5,12 A7,7 0 0 1 19,12 M8,12 A4,4 0 0 1 16,12 M12,12 V19</Geometry>
+  <Geometry x:Key="IconSettings">M12,8.5 A3.5,3.5 0 1 1 12,15.5 A3.5,3.5 0 1 1 12,8.5 M12,4 V6.2 M12,17.8 V20 M4,12 H6.2 M17.8,12 H20 M6.3,6.3 L7.8,7.8 M16.2,16.2 L17.7,17.7 M17.7,6.3 L16.2,7.8 M7.8,16.2 L6.3,17.7</Geometry>
+  <Geometry x:Key="IconCopy">M8,8 H18 V20 H8 Z M6,16 H5 V4 H15 V5</Geometry>
+  <Geometry x:Key="IconPaste">M8,5 H16 V8 H18 V20 H6 V8 H8 Z M9,5 A3,3 0 0 1 15,5</Geometry>
+  <Geometry x:Key="IconSelectAll">M5,5 H10 M14,5 H19 M5,19 H10 M14,19 H19 M5,5 V10 M5,14 V19 M19,5 V10 M19,14 V19</Geometry>
+  <Geometry x:Key="IconHighlight">M5,17 L14,8 L17,11 L8,20 H5 Z M13,7 L16,4 L20,8 L17,11</Geometry>
+  <Geometry x:Key="IconInfo">M12,4 A8,8 0 1 1 12,20 A8,8 0 1 1 12,4 M12,10 V16 M12,7.5 V8</Geometry>
+  <Geometry x:Key="IconExit">M10,5 H6 V19 H10 M11,12 H20 M16,8 L20,12 L16,16</Geometry>
+  <Geometry x:Key="IconTheme">M12,4 A8,8 0 1 0 12,20 A6,6 0 0 1 12,4</Geometry>
+  <Geometry x:Key="IconChevron">M9,6 L15,12 L9,18</Geometry>
+  <Geometry x:Key="IconChevronDown">M6,9 L12,15 L18,9</Geometry>
+</ResourceDictionary>

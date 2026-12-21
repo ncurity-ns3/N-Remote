@@ -72,8 +72,14 @@ internal static class ThemeManager
             Source = new Uri("Themes/Controls.xaml", UriKind.Relative)
         };
 
+        var icons = new ResourceDictionary
+        {
+            Source = new Uri("Themes/Icons.xaml", UriKind.Relative)
+        };
+
         app.Resources.MergedDictionaries.Clear();
         app.Resources.MergedDictionaries.Add(chrome);
+        app.Resources.MergedDictionaries.Add(icons);
         app.Resources.MergedDictionaries.Add(controls);
     }
 

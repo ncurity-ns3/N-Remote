@@ -51,19 +51,21 @@
   <Style TargetType="Menu">
     <Setter Property="Background" Value="{DynamicResource UiPanelBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource UiTextBrush}" />
-    <Setter Property="Padding" Value="10,4" />
+    <Setter Property="Padding" Value="12,6" />
     <Setter Property="FontSize" Value="13" />
+    <Setter Property="BorderThickness" Value="0" />
   </Style>
 
   <Style TargetType="MenuItem">
     <Setter Property="Foreground" Value="{DynamicResource UiTextBrush}" />
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Padding" Value="12,6" />
+    <Setter Property="Padding" Value="12,7" />
+    <Setter Property="FontSize" Value="13" />
   </Style>
 
   <Style x:Key="ToolbarIconButton" TargetType="Button">
-    <Setter Property="Width" Value="32" />
-    <Setter Property="Height" Value="30" />
+    <Setter Property="Width" Value="34" />
+    <Setter Property="Height" Value="32" />
     <Setter Property="Margin" Value="0,0,4,0" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="Background" Value="Transparent" />
@@ -130,16 +132,16 @@
                               VerticalAlignment="Center">
                   <ToggleButton.Template>
                     <ControlTemplate TargetType="ToggleButton">
-                      <TextBlock x:Name="Arrow"
-                                 Text="&#xE76C;"
-                                 FontFamily="Segoe MDL2 Assets"
-                                 FontSize="10"
-                                 Foreground="{DynamicResource UiMutedBrush}"
-                                 HorizontalAlignment="Center"
-                                 VerticalAlignment="Center" />
+                      <Path x:Name="Arrow"
+                            Data="{StaticResource IconChevron}"
+                            Style="{StaticResource MenuStrokeIcon}"
+                            Width="10"
+                            Height="10"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center" />
                       <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
-                          <Setter TargetName="Arrow" Property="Text" Value="&#xE70D;" />
+                          <Setter TargetName="Arrow" Property="Data" Value="{StaticResource IconChevronDown}" />
                         </Trigger>
                       </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -177,8 +179,20 @@
     <Setter Property="Foreground" Value="{DynamicResource UiTextBrush}" />
     <Setter Property="Background" Value="{DynamicResource UiElevatedBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource UiBorderBrush}" />
-    <Setter Property="Padding" Value="8,6" />
+    <Setter Property="Padding" Value="10,8" />
     <Setter Property="FontSize" Value="13" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+
+  <Style x:Key="CommandTextBox" TargetType="TextBox">
+    <Setter Property="Foreground" Value="{DynamicResource TerminalTextBrush}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="4,8" />
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Malgun Gothic" />
+    <Setter Property="CaretBrush" Value="{DynamicResource UiAccentBrush}" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
 
   <Style TargetType="ComboBox">

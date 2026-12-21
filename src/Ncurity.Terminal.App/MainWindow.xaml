@@ -13,12 +13,29 @@
   <DockPanel>
     <Menu DockPanel.Dock="Top" AutomationProperties.Name="메뉴">
       <MenuItem Header="파일">
-        <MenuItem Header="세션 관리자" Click="SessionManagerMenu_Click" />
+        <MenuItem.Icon>
+          <Path Data="{StaticResource IconSessions}" Style="{StaticResource MenuStrokeIcon}" />
+        </MenuItem.Icon>
+        <MenuItem Header="세션 관리자" Click="SessionManagerMenu_Click">
+          <MenuItem.Icon>
+            <Path Data="{StaticResource IconSessions}" Style="{StaticResource MenuStrokeIcon}" />
+          </MenuItem.Icon>
+        </MenuItem>
         <Separator />
-        <MenuItem Header="끝내기" Click="ExitMenu_Click" />
+        <MenuItem Header="끝내기" Click="ExitMenu_Click">
+          <MenuItem.Icon>
+            <Path Data="{StaticResource IconExit}" Style="{StaticResource MenuStrokeIcon}" />
+          </MenuItem.Icon>
+        </MenuItem>
       </MenuItem>
       <MenuItem Header="보기">
+        <MenuItem.Icon>
+          <Path Data="{StaticResource IconTheme}" Style="{StaticResource MenuStrokeIcon}" />
+        </MenuItem.Icon>
         <MenuItem Header="테마">
+          <MenuItem.Icon>
+            <Path Data="{StaticResource IconTheme}" Style="{StaticResource MenuStrokeIcon}" />
+          </MenuItem.Icon>
           <MenuItem x:Name="ThemeSystemMenuItem" Header="시스템 설정" IsCheckable="True" Click="ThemeSystem_Click" />
           <MenuItem x:Name="ThemeLightMenuItem" Header="밝게" IsCheckable="True" Click="ThemeLight_Click" />
           <MenuItem x:Name="ThemeDarkMenuItem" Header="어둡게" IsCheckable="True" Click="ThemeDark_Click" />
@@ -34,53 +51,108 @@
         <MenuItem x:Name="StatusBarMenuItem" Header="상태 표시줄" IsCheckable="True" IsChecked="True" Click="StatusBarMenu_Click" />
       </MenuItem>
       <MenuItem Header="도구">
-        <MenuItem Header="하이라이트 프로필" Click="HighlightMenu_Click" />
-        <MenuItem Header="세션 관리자" Click="SessionManagerMenu_Click" />
-        <MenuItem x:Name="SftpMenuItem" Header="SFTP" Click="SftpButton_Click" IsEnabled="False" />
-        <MenuItem x:Name="BroadcastMenuItem" Header="브로드캐스트" Click="BroadcastMenu_Click" />
+        <MenuItem.Icon>
+          <Path Data="{StaticResource IconSettings}" Style="{StaticResource MenuStrokeIcon}" />
+        </MenuItem.Icon>
+        <MenuItem Header="하이라이트 프로필" Click="HighlightMenu_Click">
+          <MenuItem.Icon>
+            <Path Data="{StaticResource IconHighlight}" Style="{StaticResource MenuStrokeIcon}" />
+          </MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="세션 관리자" Click="SessionManagerMenu_Click">
+          <MenuItem.Icon>
+            <Path Data="{StaticResource IconSessions}" Style="{StaticResource MenuStrokeIcon}" />
+          </MenuItem.Icon>
+        </MenuItem>
+        <MenuItem x:Name="SftpMenuItem" Header="SFTP" Click="SftpButton_Click" IsEnabled="False">
+          <MenuItem.Icon>
+            <Path Data="{StaticResource IconFolder}" Style="{StaticResource MenuStrokeIcon}" />
+          </MenuItem.Icon>
+        </MenuItem>
+        <MenuItem x:Name="BroadcastMenuItem" Header="브로드캐스트" Click="BroadcastMenu_Click">
+          <MenuItem.Icon>
+            <Path Data="{StaticResource IconBroadcast}" Style="{StaticResource MenuStrokeIcon}" />
+          </MenuItem.Icon>
+        </MenuItem>
         <Separator />
-        <MenuItem Header="옵션" Click="SettingsMenu_Click" />
+        <MenuItem Header="터미널 복사" Click="CopyMenu_Click" AutomationProperties.Name="터미널 복사">
+          <MenuItem.Icon>
+            <Path Data="{StaticResource IconCopy}" Style="{StaticResource MenuStrokeIcon}" />
+          </MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="터미널 붙여넣기" Click="PasteMenu_Click" AutomationProperties.Name="터미널 붙여넣기">
+          <MenuItem.Icon>
+            <Path Data="{StaticResource IconPaste}" Style="{StaticResource MenuStrokeIcon}" />
+          </MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="터미널 모두 선택" Click="SelectAllMenu_Click" AutomationProperties.Name="터미널 모두 선택">
+          <MenuItem.Icon>
+            <Path Data="{StaticResource IconSelectAll}" Style="{StaticResource MenuStrokeIcon}" />
+          </MenuItem.Icon>
+        </MenuItem>
+        <Separator />
+        <MenuItem Header="옵션" Click="SettingsMenu_Click">
+          <MenuItem.Icon>
+            <Path Data="{StaticResource IconSettings}" Style="{StaticResource MenuStrokeIcon}" />
+          </MenuItem.Icon>
+        </MenuItem>
       </MenuItem>
       <MenuItem Header="설정">
+        <MenuItem.Icon>
+          <Path Data="{StaticResource IconSettings}" Style="{StaticResource MenuStrokeIcon}" />
+        </MenuItem.Icon>
         <MenuItem Header="설정..." Click="SettingsMenu_Click" />
       </MenuItem>
       <MenuItem Header="도움말">
-        <MenuItem Header="정보" Click="AboutMenu_Click" />
+        <MenuItem.Icon>
+          <Path Data="{StaticResource IconInfo}" Style="{StaticResource MenuStrokeIcon}" />
+        </MenuItem.Icon>
+        <MenuItem Header="정보" Click="AboutMenu_Click">
+          <MenuItem.Icon>
+            <Path Data="{StaticResource IconInfo}" Style="{StaticResource MenuStrokeIcon}" />
+          </MenuItem.Icon>
+        </MenuItem>
       </MenuItem>
     </Menu>
 
-    <Border DockPanel.Dock="Top" Background="{DynamicResource UiPanelBrush}" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="0,0,0,1" Padding="12,8">
-      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-        <Button x:Name="SessionPaneButton" Style="{StaticResource ToolbarIconButton}" Click="SessionPaneButton_Click" ToolTip="세션 창 접기 또는 펼치기" AutomationProperties.Name="세션 창">
-          <TextBlock Text="&#xE8A0;" FontFamily="Segoe MDL2 Assets" FontSize="15" />
-        </Button>
-        <Button Style="{StaticResource ToolbarIconButton}" Click="AddSessionToolbar_Click" ToolTip="세션 추가" AutomationProperties.Name="세션 추가">
-          <TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets" FontSize="15" />
-        </Button>
-        <Button Style="{StaticResource ToolbarIconButton}" Click="SessionManagerMenu_Click" ToolTip="세션 관리자" AutomationProperties.Name="세션 관리자">
-          <TextBlock Text="&#xE8F1;" FontFamily="Segoe MDL2 Assets" FontSize="15" />
-        </Button>
-        <Border Width="1" Background="{DynamicResource UiBorderBrush}" Margin="8,4,10,4" />
-        <Button x:Name="ConnectButton" Style="{StaticResource ToolbarIconButton}" Click="ConnectButton_Click" ToolTip="연결" AutomationProperties.Name="연결">
-          <TextBlock Text="&#xE703;" FontFamily="Segoe MDL2 Assets" FontSize="15" />
-        </Button>
-        <Button x:Name="DisconnectButton" Style="{StaticResource ToolbarIconButton}" Click="DisconnectButton_Click" ToolTip="연결 끊기" AutomationProperties.Name="연결 끊기">
-          <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="15" />
-        </Button>
-        <Button x:Name="SftpButton" Style="{StaticResource ToolbarIconButton}" Click="SftpButton_Click" ToolTip="SFTP" AutomationProperties.Name="SFTP" IsEnabled="False">
-          <TextBlock Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" FontSize="15" />
-        </Button>
-        <Button x:Name="BroadcastButton" Style="{StaticResource ToolbarIconButton}" Click="BroadcastMenu_Click" ToolTip="브로드캐스트" AutomationProperties.Name="브로드캐스트">
-          <TextBlock Text="&#xE8F2;" FontFamily="Segoe MDL2 Assets" FontSize="15" />
-        </Button>
-        <Border Width="1" Background="{DynamicResource UiBorderBrush}" Margin="8,4,10,4" />
-        <Button Style="{StaticResource ToolbarIconButton}" Click="SettingsMenu_Click" ToolTip="옵션" AutomationProperties.Name="옵션">
-          <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="15" />
-        </Button>
-      </StackPanel>
+    <Border DockPanel.Dock="Top" Background="{DynamicResource UiPanelBrush}" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
+      <DockPanel>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,0">
+          <Border Width="10" Height="10" CornerRadius="3" Background="{DynamicResource UiAccentFillBrush}" Margin="0,0,8,0" />
+          <TextBlock Text="NCURITY" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource UiTextBrush}" VerticalAlignment="Center" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <Button x:Name="SessionPaneButton" Style="{StaticResource ToolbarIconButton}" Click="SessionPaneButton_Click" ToolTip="세션 창 접기 또는 펼치기" AutomationProperties.Name="세션 창">
+            <Path Data="{StaticResource IconSidebar}" Style="{StaticResource StrokeIcon}" />
+          </Button>
+          <Button Style="{StaticResource ToolbarIconButton}" Click="AddSessionToolbar_Click" ToolTip="세션 추가" AutomationProperties.Name="세션 추가">
+            <Path Data="{StaticResource IconPlus}" Style="{StaticResource StrokeIcon}" />
+          </Button>
+          <Button Style="{StaticResource ToolbarIconButton}" Click="SessionManagerMenu_Click" ToolTip="세션 관리자" AutomationProperties.Name="세션 관리자">
+            <Path Data="{StaticResource IconSessions}" Style="{StaticResource StrokeIcon}" />
+          </Button>
+          <Border Width="1" Background="{DynamicResource UiBorderBrush}" Margin="8,6,10,6" />
+          <Button x:Name="ConnectButton" Style="{StaticResource ToolbarIconButton}" Click="ConnectButton_Click" ToolTip="연결" AutomationProperties.Name="연결">
+            <Path Data="{StaticResource IconConnect}" Style="{StaticResource StrokeIcon}" />
+          </Button>
+          <Button x:Name="DisconnectButton" Style="{StaticResource ToolbarIconButton}" Click="DisconnectButton_Click" ToolTip="연결 끊기" AutomationProperties.Name="연결 끊기">
+            <Path Data="{StaticResource IconDisconnect}" Style="{StaticResource StrokeIcon}" />
+          </Button>
+          <Button x:Name="SftpButton" Style="{StaticResource ToolbarIconButton}" Click="SftpButton_Click" ToolTip="SFTP" AutomationProperties.Name="SFTP" IsEnabled="False">
+            <Path Data="{StaticResource IconFolder}" Style="{StaticResource StrokeIcon}" />
+          </Button>
+          <Button x:Name="BroadcastButton" Style="{StaticResource ToolbarIconButton}" Click="BroadcastMenu_Click" ToolTip="브로드캐스트" AutomationProperties.Name="브로드캐스트">
+            <Path Data="{StaticResource IconBroadcast}" Style="{StaticResource StrokeIcon}" />
+          </Button>
+          <Border Width="1" Background="{DynamicResource UiBorderBrush}" Margin="8,6,10,6" />
+          <Button Style="{StaticResource ToolbarIconButton}" Click="SettingsMenu_Click" ToolTip="옵션" AutomationProperties.Name="옵션">
+            <Path Data="{StaticResource IconSettings}" Style="{StaticResource StrokeIcon}" />
+          </Button>
+        </StackPanel>
+      </DockPanel>
     </Border>
 
-    <Border x:Name="BroadcastBar" DockPanel.Dock="Top" Visibility="Collapsed" Background="{DynamicResource UiElevatedBrush}" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="0,0,0,1" Padding="12,8">
+    <Border x:Name="BroadcastBar" DockPanel.Dock="Top" Visibility="Collapsed" Background="{DynamicResource UiElevatedBrush}" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="0,0,0,1" Padding="14,10">
       <DockPanel>
         <Button DockPanel.Dock="Right" Content="끄기" Click="BroadcastOff_Click" AutomationProperties.Name="브로드캐스트 끄기" />
         <Button DockPanel.Dock="Right" Content="보내기" Style="{DynamicResource PrimaryButton}" Click="BroadcastSend_Click" AutomationProperties.Name="브로드캐스트 보내기" />
@@ -91,21 +163,21 @@
       </DockPanel>
     </Border>
 
-    <Border x:Name="StatusBar" DockPanel.Dock="Bottom" Background="{DynamicResource UiPanelBrush}" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="0,1,0,0" Padding="14,6">
+    <Border x:Name="StatusBar" DockPanel.Dock="Bottom" Background="{DynamicResource UiPanelBrush}" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="0,1,0,0" Padding="16,7">
       <TextBlock x:Name="StatusText" AutomationProperties.Name="상태" Text="시작 시 자동 연결하지 않습니다." Foreground="{DynamicResource UiMutedBrush}" FontSize="12" />
     </Border>
 
     <Grid Background="{DynamicResource UiBackgroundBrush}">
       <Grid.ColumnDefinitions>
-        <ColumnDefinition x:Name="SessionColumn" Width="240" MinWidth="160" />
-        <ColumnDefinition x:Name="SplitterColumn" Width="4" />
+        <ColumnDefinition x:Name="SessionColumn" Width="248" MinWidth="168" />
+        <ColumnDefinition x:Name="SplitterColumn" Width="1" />
         <ColumnDefinition Width="*" />
       </Grid.ColumnDefinitions>
 
-      <Border x:Name="SessionPane" Grid.Column="0" Background="{DynamicResource NavBackgroundBrush}" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="0,0,1,0" Padding="12,12,8,10">
+      <Border x:Name="SessionPane" Grid.Column="0" Background="{DynamicResource NavBackgroundBrush}" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="0,0,1,0" Padding="14,14,10,12">
         <DockPanel>
-          <DockPanel DockPanel.Dock="Top" Margin="4,0,4,10">
-            <TextBlock Text="세션" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource NavTextBrush}" VerticalAlignment="Center" />
+          <DockPanel DockPanel.Dock="Top" Margin="4,0,4,12">
+            <TextBlock Text="세션" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource NavTextBrush}" VerticalAlignment="Center" />
             <TextBlock x:Name="SessionCountText" DockPanel.Dock="Right" Text="" FontSize="12" Foreground="{DynamicResource NavMutedBrush}" VerticalAlignment="Center" HorizontalAlignment="Right" />
           </DockPanel>
           <TreeView x:Name="SessionTree"
@@ -123,7 +195,7 @@
             <TreeView.ItemTemplate>
               <HierarchicalDataTemplate ItemsSource="{Binding Children}">
                 <StackPanel Margin="0,1">
-                  <TextBlock Text="{Binding Title}" FontSize="13" Foreground="{DynamicResource NavTextBrush}" />
+                  <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource NavTextBrush}" />
                   <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{DynamicResource NavMutedBrush}" />
                 </StackPanel>
               </HierarchicalDataTemplate>
@@ -134,7 +206,7 @@
 
       <GridSplitter x:Name="SessionSplitter"
                     Grid.Column="1"
-                    Width="4"
+                    Width="1"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
                     Background="{DynamicResource UiBorderBrush}"
@@ -142,8 +214,8 @@
                     ResizeDirection="Columns"
                     AutomationProperties.Name="세션 창 크기" />
 
-      <DockPanel Grid.Column="2">
-        <Border x:Name="SessionTabBar" DockPanel.Dock="Top" Visibility="Collapsed" Background="{DynamicResource UiPanelBrush}" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="0,0,0,1" Padding="8,6">
+      <DockPanel x:Name="ShellWell" Grid.Column="2" Background="{DynamicResource ShellWellBrush}">
+        <Border x:Name="SessionTabBar" DockPanel.Dock="Top" Visibility="Collapsed" Background="{DynamicResource ShellWellBrush}" BorderBrush="{DynamicResource CommandFieldBorderBrush}" BorderThickness="0,0,0,1" Padding="10,8">
           <ItemsControl x:Name="SessionTabList" AutomationProperties.Name="연결된 세션 탭">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
@@ -162,16 +234,50 @@
           <Grid>
             <wv2:WebView2 x:Name="TerminalView"
                           AutomationProperties.Name="SSH 터미널" />
-            <Border x:Name="StartPage" Background="{DynamicResource TerminalBackgroundBrush}" Padding="36">
-              <StackPanel VerticalAlignment="Center" MaxWidth="640" HorizontalAlignment="Left">
-                <TextBlock Text="시작" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource TerminalTextBrush}" />
+            <Border x:Name="StartPage" Background="{DynamicResource TerminalBackgroundBrush}" Padding="40,36">
+              <StackPanel VerticalAlignment="Center" MaxWidth="680" HorizontalAlignment="Left">
+                <TextBlock Text="시작" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource TerminalTextBrush}" />
                 <TextBlock Text="세션을 선택해 연결하거나, ssh / sftp 명령을 입력하십시오. 시작 시 자동 연결하지 않습니다."
-                           Margin="0,8,0,16" TextWrapping="Wrap" Foreground="{DynamicResource UiMutedBrush}" />
-                <TextBlock Text="예: ssh ncuritytest@127.0.0.1 -p 2222" Foreground="{DynamicResource UiMutedBrush}" Margin="0,0,0,8" />
-                <DockPanel>
-                  <Button DockPanel.Dock="Right" Content="실행" Style="{DynamicResource PrimaryButton}" Click="StartCommandRun_Click" Margin="8,0,0,0" AutomationProperties.Name="시작 명령 실행" />
-                  <TextBox x:Name="StartCommandBox" AutomationProperties.Name="시작 명령" KeyDown="StartCommand_KeyDown" />
-                </DockPanel>
+                           Margin="0,10,0,22" TextWrapping="Wrap" Foreground="{DynamicResource TerminalMutedBrush}" FontSize="13" />
+                <Border Background="{DynamicResource CommandFieldBrush}"
+                        BorderBrush="{DynamicResource CommandFieldBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="12"
+                        Padding="12,4,6,4">
+                  <DockPanel>
+                    <Button DockPanel.Dock="Right"
+                            Content="실행"
+                            Style="{DynamicResource PrimaryButton}"
+                            Click="StartCommandRun_Click"
+                            Margin="8,4,0,4"
+                            AutomationProperties.Name="시작 명령 실행" />
+                    <TextBlock Text="명령" Foreground="{DynamicResource TerminalMutedBrush}" VerticalAlignment="Center" Margin="2,0,10,0" FontSize="12" />
+                    <Grid>
+                      <TextBox x:Name="StartCommandBox"
+                               Style="{StaticResource CommandTextBox}"
+                               AutomationProperties.Name="시작 명령"
+                               KeyDown="StartCommand_KeyDown" />
+                      <TextBlock IsHitTestVisible="False"
+                                 VerticalAlignment="Center"
+                                 Margin="6,0,0,0"
+                                 Foreground="{DynamicResource TerminalMutedBrush}"
+                                 FontFamily="Cascadia Mono, Consolas, Malgun Gothic"
+                                 FontSize="13"
+                                 Text="ssh ncuritytest@127.0.0.1 -p 2222">
+                        <TextBlock.Style>
+                          <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding Text, ElementName=StartCommandBox}" Value="">
+                                <Setter Property="Visibility" Value="Visible" />
+                              </DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </TextBlock.Style>
+                      </TextBlock>
+                    </Grid>
+                  </DockPanel>
+                </Border>
               </StackPanel>
             </Border>
           </Grid>

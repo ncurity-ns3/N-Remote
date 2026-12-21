@@ -111,9 +111,9 @@ public partial class MainWindow : Window
         _ = ApplyTerminalThemeAsync();
         StatusText.Text = mode switch
         {
-            ChromeThemeMode.Light => "앱을 밝게로 바꿨습니다. 탐색 창과 터미널도 같은 밝기로 맞춥니다.",
-            ChromeThemeMode.Dark => "앱을 어둡게로 바꿨습니다. 탐색 창과 터미널도 같은 어두운 패널로 맞춥니다.",
-            _ => "앱이 Windows 시스템 설정을 따릅니다. 탐색 창과 터미널 색을 함께 맞춥니다."
+            ChromeThemeMode.Light => "앱을 밝게로 바꿨습니다. 셸은 어두운 패널로 맞춰 둡니다.",
+            ChromeThemeMode.Dark => "앱을 어둡게로 바꿨습니다. 셸도 같은 어두운 패널로 맞춥니다.",
+            _ => "앱이 Windows 시스템 설정을 따릅니다. 셸은 어두운 패널로 맞춰 둡니다."
         };
     }
 
@@ -144,6 +144,8 @@ public partial class MainWindow : Window
         var foreground = new System.Windows.Media.SolidColorBrush(palette.ForegroundColor);
         TerminalHost.Background = background;
         StartPage.Background = background;
+        ShellWell.Background = background;
+        SessionTabBar.Background = background;
         TerminalView.DefaultBackgroundColor = System.Drawing.Color.FromArgb(
             palette.BackgroundColor.R,
             palette.BackgroundColor.G,
@@ -343,6 +345,7 @@ public partial class MainWindow : Window
         Clipboard.SetText(text);
         StatusText.Text = "터미널 선택을 복사했습니다.";
         WriteEvidence("clipboard-copy.txt", text);
+        await FocusTerminalAsync();
     }
 
     private async void PasteMenu_Click(object sender, RoutedEventArgs e)
@@ -354,6 +357,7 @@ public partial class MainWindow : Window
         }
         await PasteToTerminalAsync(Clipboard.GetText());
         StatusText.Text = "클립보드 텍스트를 터미널에 붙여넣었습니다.";
+        await FocusTerminalAsync();
     }
 
     private async void SelectAllMenu_Click(object sender, RoutedEventArgs e)
@@ -975,9 +979,15 @@ public partial class MainWindow : Window
                     if (_activeSession?.Connection is { IsShellOpen: true })
                     {
                         var data = root.GetProperty("data").GetString() ?? "";
-                        WriteEvidence("terminal-input.txt", data);
+                        AppendEvidence("terminal-input.txt", data);
                         await _activeSession.Connection.WriteAsync(data);
                     }
+                    break;
+                case "ime":
+                    var imeKind = root.GetProperty("kind").GetString() ?? "";
+                    var imeData = root.TryGetProperty("data", out var imeDataEl) ? imeDataEl.GetString() ?? "" : "";
+                    var imeValue = root.TryGetProperty("value", out var imeValueEl) ? imeValueEl.GetString() ?? "" : "";
+                    AppendEvidence("ime-events.txt", imeKind + " data=" + imeData + " value=" + imeValue);
                     break;
                 case "resize":
                     if (_activeSession?.Connection is { IsShellOpen: true })
@@ -991,12 +1001,14 @@ public partial class MainWindow : Window
                     var copy = root.GetProperty("data").GetString() ?? "";
                     Clipboard.SetText(copy);
                     WriteEvidence("clipboard-copy.txt", copy);
+                    StatusText.Text = "터미널 선택을 복사했습니다.";
                     break;
                 case "paste-request":
                     if (Clipboard.ContainsText())
                     {
                         var paste = Clipboard.GetText();
                         await PasteToTerminalAsync(paste);
+                        StatusText.Text = "클립보드 텍스트를 터미널에 붙여넣었습니다.";
                     }
                     break;
             }
@@ -1164,6 +1176,18 @@ public partial class MainWindow : Window
         {
             Directory.CreateDirectory(AppPaths.EvidenceDirectory);
             File.WriteAllText(Path.Combine(AppPaths.EvidenceDirectory, fileName), content);
+        }
+        catch
+        {
+        }
+    }
+
+    private static void AppendEvidence(string fileName, string content)
+    {
+        try
+        {
+            Directory.CreateDirectory(AppPaths.EvidenceDirectory);
+            File.AppendAllText(Path.Combine(AppPaths.EvidenceDirectory, fileName), content);
         }
         catch
         {

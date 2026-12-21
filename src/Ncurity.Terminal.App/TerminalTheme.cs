@@ -75,11 +75,11 @@ internal static class TerminalTheme
     public static readonly TerminalPalette Dark = new()
     {
         Name = "NCURITY Dark",
-        Background = "#161A1F",
-        Foreground = "#E6EAEE",
-        Cursor = "#7DD3C7",
-        CursorAccent = "#161A1F",
-        SelectionBackground = "#2A3C44",
+        Background = "#0E141B",
+        Foreground = "#E8EEF4",
+        Cursor = "#60A5FA",
+        CursorAccent = "#0E141B",
+        SelectionBackground = "#1B2C44",
         Black = "#0E1216",
         Red = "#F97066",
         Green = "#6FCF97",
@@ -137,7 +137,7 @@ internal static class TerminalTheme
     public static TerminalThemeMode EffectiveMode()
     {
         if (Mode != TerminalThemeMode.FollowChrome) return Mode;
-        return ThemeManager.IsChromeLight() ? TerminalThemeMode.Light : TerminalThemeMode.Dark;
+        return TerminalThemeMode.Dark;
     }
 
     public static void LoadSavedMode()

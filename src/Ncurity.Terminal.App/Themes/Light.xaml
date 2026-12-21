@@ -1,20 +1,24 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <SolidColorBrush x:Key="UiBackgroundBrush" Color="#EEF2F4" />
+  <SolidColorBrush x:Key="UiBackgroundBrush" Color="#F3F6FA" />
   <SolidColorBrush x:Key="UiPanelBrush" Color="#FFFFFF" />
-  <SolidColorBrush x:Key="UiElevatedBrush" Color="#F7F9FA" />
-  <SolidColorBrush x:Key="UiHoverBrush" Color="#E7EEEF" />
-  <SolidColorBrush x:Key="UiBorderBrush" Color="#D5DEE2" />
-  <SolidColorBrush x:Key="UiTextBrush" Color="#1B2830" />
-  <SolidColorBrush x:Key="UiMutedBrush" Color="#5C6B73" />
-  <SolidColorBrush x:Key="UiAccentBrush" Color="#0F6E78" />
-  <SolidColorBrush x:Key="UiAccentFillBrush" Color="#0F6E78" />
+  <SolidColorBrush x:Key="UiElevatedBrush" Color="#F7F9FC" />
+  <SolidColorBrush x:Key="UiHoverBrush" Color="#E8EEF6" />
+  <SolidColorBrush x:Key="UiBorderBrush" Color="#D7E0EA" />
+  <SolidColorBrush x:Key="UiTextBrush" Color="#15202B" />
+  <SolidColorBrush x:Key="UiMutedBrush" Color="#5B6B7C" />
+  <SolidColorBrush x:Key="UiAccentBrush" Color="#2563EB" />
+  <SolidColorBrush x:Key="UiAccentFillBrush" Color="#2563EB" />
   <SolidColorBrush x:Key="UiAccentTextBrush" Color="#FFFFFF" />
-  <SolidColorBrush x:Key="UiSelectedBrush" Color="#D7EBED" />
-  <SolidColorBrush x:Key="UiSelectedBorderBrush" Color="#0F6E78" />
-  <SolidColorBrush x:Key="NavBackgroundBrush" Color="#F7F9FA" />
-  <SolidColorBrush x:Key="NavTextBrush" Color="#1B2830" />
-  <SolidColorBrush x:Key="NavMutedBrush" Color="#5C6B73" />
-  <SolidColorBrush x:Key="TerminalBackgroundBrush" Color="#F7F9FA" />
-  <SolidColorBrush x:Key="TerminalTextBrush" Color="#1B2830" />
+  <SolidColorBrush x:Key="UiSelectedBrush" Color="#E4EDFD" />
+  <SolidColorBrush x:Key="UiSelectedBorderBrush" Color="#2563EB" />
+  <SolidColorBrush x:Key="NavBackgroundBrush" Color="#F7F9FC" />
+  <SolidColorBrush x:Key="NavTextBrush" Color="#15202B" />
+  <SolidColorBrush x:Key="NavMutedBrush" Color="#5B6B7C" />
+  <SolidColorBrush x:Key="ShellWellBrush" Color="#10161C" />
+  <SolidColorBrush x:Key="TerminalBackgroundBrush" Color="#10161C" />
+  <SolidColorBrush x:Key="TerminalTextBrush" Color="#E8EEF4" />
+  <SolidColorBrush x:Key="TerminalMutedBrush" Color="#93A4B5" />
+  <SolidColorBrush x:Key="CommandFieldBrush" Color="#18212A" />
+  <SolidColorBrush x:Key="CommandFieldBorderBrush" Color="#2A3846" />
 </ResourceDictionary>
