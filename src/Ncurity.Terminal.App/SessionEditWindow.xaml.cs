@@ -56,6 +56,13 @@ public partial class SessionEditWindow : Window
 
     private void UpdateProtocolPanels()
     {
+        if (HostLabel is null || HostBox is null || PortLabel is null || PortBox is null ||
+            UserLabel is null || UsernameBox is null || AuthLabel is null || AuthBox is null ||
+            SerialPanel is null || KeyPanel is null || PasswordHint is null || RdpHint is null)
+        {
+            return;
+        }
+
         var protocol = SelectedProtocol();
         var ssh = protocol == SessionProtocol.Ssh;
         var serial = protocol == SessionProtocol.Serial;
@@ -80,6 +87,7 @@ public partial class SessionEditWindow : Window
 
     private void UpdateAuthPanels()
     {
+        if (KeyPanel is null || PasswordHint is null) return;
         if (SelectedProtocol() != SessionProtocol.Ssh) return;
         var publicKey = SelectedAuth() == SessionAuthMethod.PublicKey;
         KeyPanel.Visibility = publicKey ? Visibility.Visible : Visibility.Collapsed;
