@@ -278,6 +278,39 @@
     </Setter>
   </Style>
 
+  <Style x:Key="TabBarStrokeIcon" TargetType="Path" BasedOn="{StaticResource StrokeIcon}">
+    <Setter Property="Stroke" Value="{DynamicResource TabBarTextBrush}" />
+  </Style>
+
+  <Style x:Key="TabAddButton" TargetType="Button">
+    <Setter Property="Width" Value="32" />
+    <Setter Property="Height" Value="30" />
+    <Setter Property="Margin" Value="8,0,0,0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Background" Value="{DynamicResource TabGrayBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource TabGrayActiveBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource TabBarTextBrush}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Bd"
+                  Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="8">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource TabGrayActiveBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <Style x:Key="TabCloseButton" TargetType="Button">
     <Setter Property="Width" Value="18" />
     <Setter Property="Height" Value="18" />

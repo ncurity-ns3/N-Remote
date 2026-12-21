@@ -2,48 +2,90 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              AutomationProperties.Name="SFTP 패널">
-  <DockPanel Margin="12" Background="{DynamicResource UiPanelBrush}">
-    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-      <Button DockPanel.Dock="Right" Content="터미널로" Click="BackToTerminal_Click" AutomationProperties.Name="터미널로" />
-      <TextBlock Text="SFTP" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource UiTextBrush}" VerticalAlignment="Center" />
-      <TextBlock Text="파일을 끌면 이동합니다. 전송이 끝난 뒤에만 원본을 지웁니다."
-                 Margin="12,0,0,0" Foreground="{DynamicResource UiMutedBrush}" VerticalAlignment="Center" />
-    </DockPanel>
-    <TextBlock x:Name="StatusText" DockPanel.Dock="Bottom" Margin="0,8,0,0" Foreground="{DynamicResource UiMutedBrush}" AutomationProperties.Name="SFTP 상태" />
-    <Grid>
+  <UserControl.Resources>
+    <DataTemplate x:Key="SftpFileTemplate">
+      <DockPanel>
+        <Border Width="28" Height="28" CornerRadius="7" Margin="0,0,10,0" Background="{DynamicResource UiHoverBrush}">
+          <Path Width="14" Height="14" Stretch="Uniform" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Fill="Transparent" Stroke="{DynamicResource UiTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Path.Style>
+              <Style TargetType="Path">
+                <Setter Property="Data" Value="{StaticResource IconFile}" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding IsDirectory}" Value="True">
+                    <Setter Property="Data" Value="{StaticResource IconFolder}" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </Path.Style>
+          </Path>
+        </Border>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource UiTextBrush}" />
+          <TextBlock Text="{Binding Kind}" FontSize="11" Foreground="{DynamicResource UiMutedBrush}" />
+        </StackPanel>
+      </DockPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+  <DockPanel Background="{DynamicResource UiBackgroundBrush}">
+    <Border DockPanel.Dock="Top" Background="{DynamicResource UiPanelBrush}" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="0,0,0,1" Padding="16,12">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Content="터미널로" Click="BackToTerminal_Click" AutomationProperties.Name="터미널로" />
+        <StackPanel>
+          <TextBlock Text="SFTP" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource UiTextBrush}" />
+          <TextBlock Text="파일을 끌면 이동합니다. 전송이 끝난 뒤에만 원본을 지웁니다."
+                     Margin="0,4,0,0" Foreground="{DynamicResource UiMutedBrush}" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+    <Border DockPanel.Dock="Bottom" Background="{DynamicResource UiPanelBrush}" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="0,1,0,0" Padding="16,8">
+      <TextBlock x:Name="StatusText" Foreground="{DynamicResource UiMutedBrush}" AutomationProperties.Name="SFTP 상태" />
+    </Border>
+    <Grid Margin="16">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*" />
-        <ColumnDefinition Width="8" />
+        <ColumnDefinition Width="12" />
         <ColumnDefinition Width="*" />
       </Grid.ColumnDefinitions>
-      <DockPanel Grid.Column="0">
-        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
-          <Button Content="로컬 위로" Click="LocalUp_Click" AutomationProperties.Name="로컬 위로" />
-          <TextBlock x:Name="LocalPathText" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource UiTextBrush}" AutomationProperties.Name="로컬 경로" />
+      <Border Grid.Column="0" Background="{DynamicResource UiPanelBrush}" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="12">
+        <DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+            <TextBlock Text="로컬" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource UiTextBrush}" VerticalAlignment="Center" />
+            <Button DockPanel.Dock="Right" Content="위로" Click="LocalUp_Click" AutomationProperties.Name="로컬 위로" />
+          </DockPanel>
+          <Border DockPanel.Dock="Top" Background="{DynamicResource UiElevatedBrush}" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,7" Margin="0,0,0,10">
+            <TextBlock x:Name="LocalPathText" Foreground="{DynamicResource UiTextBrush}" TextTrimming="CharacterEllipsis" AutomationProperties.Name="로컬 경로" />
+          </Border>
+          <ListBox x:Name="LocalList"
+                   ItemTemplate="{StaticResource SftpFileTemplate}"
+                   AutomationProperties.Name="로컬 파일 목록"
+                   AllowDrop="True"
+                   PreviewMouseLeftButtonDown="LocalList_PreviewMouseLeftButtonDown"
+                   PreviewMouseMove="LocalList_PreviewMouseMove"
+                   DragOver="List_DragOver"
+                   Drop="LocalList_Drop"
+                   MouseDoubleClick="LocalList_MouseDoubleClick" />
         </DockPanel>
-        <ListBox x:Name="LocalList"
-                 AutomationProperties.Name="로컬 파일 목록"
-                 AllowDrop="True"
-                 PreviewMouseLeftButtonDown="LocalList_PreviewMouseLeftButtonDown"
-                 PreviewMouseMove="LocalList_PreviewMouseMove"
-                 DragOver="List_DragOver"
-                 Drop="LocalList_Drop"
-                 MouseDoubleClick="LocalList_MouseDoubleClick" />
-      </DockPanel>
-      <DockPanel Grid.Column="2">
-        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
-          <Button Content="원격 위로" Click="RemoteUp_Click" AutomationProperties.Name="원격 위로" />
-          <TextBlock x:Name="RemotePathText" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource UiTextBrush}" AutomationProperties.Name="원격 경로" />
+      </Border>
+      <Border Grid.Column="2" Background="{DynamicResource UiPanelBrush}" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="12">
+        <DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+            <TextBlock Text="원격" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource UiTextBrush}" VerticalAlignment="Center" />
+            <Button DockPanel.Dock="Right" Content="위로" Click="RemoteUp_Click" AutomationProperties.Name="원격 위로" />
+          </DockPanel>
+          <Border DockPanel.Dock="Top" Background="{DynamicResource UiElevatedBrush}" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,7" Margin="0,0,0,10">
+            <TextBlock x:Name="RemotePathText" Foreground="{DynamicResource UiTextBrush}" TextTrimming="CharacterEllipsis" AutomationProperties.Name="원격 경로" />
+          </Border>
+          <ListBox x:Name="RemoteList"
+                   ItemTemplate="{StaticResource SftpFileTemplate}"
+                   AutomationProperties.Name="원격 파일 목록"
+                   AllowDrop="True"
+                   PreviewMouseLeftButtonDown="RemoteList_PreviewMouseLeftButtonDown"
+                   PreviewMouseMove="RemoteList_PreviewMouseMove"
+                   DragOver="List_DragOver"
+                   Drop="RemoteList_Drop"
+                   MouseDoubleClick="RemoteList_MouseDoubleClick" />
         </DockPanel>
-        <ListBox x:Name="RemoteList"
-                 AutomationProperties.Name="원격 파일 목록"
-                 AllowDrop="True"
-                 PreviewMouseLeftButtonDown="RemoteList_PreviewMouseLeftButtonDown"
-                 PreviewMouseMove="RemoteList_PreviewMouseMove"
-                 DragOver="List_DragOver"
-                 Drop="RemoteList_Drop"
-                 MouseDoubleClick="RemoteList_MouseDoubleClick" />
-      </DockPanel>
+      </Border>
     </Grid>
   </DockPanel>
 </UserControl>

@@ -241,14 +241,14 @@
                     AutomationProperties.Name="세션 창 크기" />
 
       <DockPanel x:Name="ShellWell" Grid.Column="2" Background="{DynamicResource ShellWellBrush}">
-        <Border x:Name="SessionTabBar" DockPanel.Dock="Top" Visibility="Collapsed" Background="{DynamicResource ShellWellBrush}" BorderBrush="{DynamicResource CommandFieldBorderBrush}" BorderThickness="0,0,0,1" Padding="10,8">
+        <Border x:Name="SessionTabBar" DockPanel.Dock="Top" Visibility="Collapsed" Background="{DynamicResource TabBarBackgroundBrush}" BorderBrush="{DynamicResource CommandFieldBorderBrush}" BorderThickness="0,0,0,1" Padding="10,8">
           <DockPanel>
             <Button DockPanel.Dock="Right"
-                    Style="{StaticResource ToolbarIconButton}"
+                    Style="{StaticResource TabAddButton}"
                     Click="AddSessionTab_Click"
                     ToolTip="세션 추가 또는 열기"
                     AutomationProperties.Name="세션 탭 추가">
-              <Path Data="{StaticResource IconPlus}" Style="{StaticResource StrokeIcon}" />
+              <Path Data="{StaticResource IconPlus}" Style="{StaticResource TabBarStrokeIcon}" />
             </Button>
             <ItemsControl x:Name="SessionTabList" AutomationProperties.Name="연결된 세션 탭">
               <ItemsControl.ItemsPanel>
@@ -282,7 +282,7 @@
                       </Button>
                       <TextBlock Text="{Binding Title}"
                                  VerticalAlignment="Center"
-                                 Foreground="{Binding TabForeground}"
+                                 Foreground="{DynamicResource TabBarTextBrush}"
                                  FontWeight="{Binding TabFontWeight}" />
                     </DockPanel>
                   </Border>

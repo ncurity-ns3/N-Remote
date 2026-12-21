@@ -207,6 +207,7 @@ public partial class SftpPane : UserControl
         public required string Path { get; init; }
         public bool IsDirectory { get; init; }
         public bool IsRemote { get; init; }
+        public string Kind => IsDirectory ? "폴더" : "파일";
         public override string ToString() => Name;
     }
 }

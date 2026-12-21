@@ -16,6 +16,10 @@
   <SolidColorBrush x:Key="NavTextBrush" Color="#15202B" />
   <SolidColorBrush x:Key="NavMutedBrush" Color="#5B6B7C" />
   <SolidColorBrush x:Key="ShellWellBrush" Color="#10161C" />
+  <SolidColorBrush x:Key="TabBarBackgroundBrush" Color="#3A4450" />
+  <SolidColorBrush x:Key="TabGrayBrush" Color="#5C6772" />
+  <SolidColorBrush x:Key="TabGrayActiveBrush" Color="#7A8692" />
+  <SolidColorBrush x:Key="TabBarTextBrush" Color="#F3F6FA" />
   <SolidColorBrush x:Key="TerminalBackgroundBrush" Color="#10161C" />
   <SolidColorBrush x:Key="TerminalTextBrush" Color="#E8EEF4" />
   <SolidColorBrush x:Key="TerminalMutedBrush" Color="#93A4B5" />

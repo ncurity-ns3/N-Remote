@@ -25,7 +25,6 @@ public partial class MainWindow : Window
     private HighlightEngine? _highlightEngine;
     private readonly Dictionary<string, SftpPane> _sftpPanes = [];
     private bool _broadcastOn;
-    private static readonly string[] TabFillColors = ["#0F766E", "#7C3AED", "#C2410C", "#1D4ED8", "#BE185D", "#3F6212"];
 
     public MainWindow()
     {
@@ -145,7 +144,7 @@ public partial class MainWindow : Window
         TerminalHost.Background = background;
         StartPage.Background = background;
         ShellWell.Background = background;
-        SessionTabBar.Background = background;
+        SessionTabBar.Background = (System.Windows.Media.Brush)FindResource("TabBarBackgroundBrush");
         TerminalView.DefaultBackgroundColor = System.Drawing.Color.FromArgb(
             palette.BackgroundColor.R,
             palette.BackgroundColor.G,
@@ -964,18 +963,16 @@ public partial class MainWindow : Window
     private void RefreshLiveSessionUi()
     {
         SessionTabBar.Visibility = _liveSessions.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        SessionTabList.ItemsSource = _liveSessions.Select((s, index) =>
+        SessionTabList.ItemsSource = _liveSessions.Select(s =>
         {
             var active = ReferenceEquals(s, _activeSession);
-            var fill = TabFillColors[index % TabFillColors.Length];
             return new
             {
                 s.Id,
                 s.Title,
                 IsActive = active,
-                TabBrush = BrushFromHex(active ? fill : Darken(fill)),
-                TabBorderBrush = BrushFromHex(active ? "#F8FAFC" : fill),
-                TabForeground = BrushFromHex("#F8FAFC"),
+                TabBrush = FindResource(active ? "TabGrayActiveBrush" : "TabGrayBrush"),
+                TabBorderBrush = FindResource(active ? "TabBarTextBrush" : "TabGrayBrush"),
                 TabFontWeight = active ? FontWeights.SemiBold : FontWeights.Normal
             };
         }).ToList();
@@ -1006,23 +1003,20 @@ public partial class MainWindow : Window
         return null;
     }
 
-    private static System.Windows.Media.SolidColorBrush BrushFromHex(string hex)
-    {
-        return (System.Windows.Media.SolidColorBrush)new System.Windows.Media.BrushConverter().ConvertFromString(hex)!;
-    }
-
-    private static string Darken(string hex)
-    {
-        var color = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex)!;
-        return $"#{(byte)(color.R * 0.55):X2}{(byte)(color.G * 0.55):X2}{(byte)(color.B * 0.55):X2}";
-    }
-
     private async void SessionTabClose_Click(object sender, RoutedEventArgs e)
     {
         e.Handled = true;
         if (sender is not FrameworkElement { Tag: string id }) return;
         var live = _liveSessions.FirstOrDefault(s => s.Id == id);
-        if (live is not null) await DisconnectLiveAsync(live);
+        if (live is null) return;
+        var answer = MessageBox.Show(
+            this,
+            live.Title + " 세션을 닫을까요?",
+            "세션 닫기",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+        if (answer != MessageBoxResult.Yes) return;
+        await DisconnectLiveAsync(live);
     }
 
     private async void StartCommandRun_Click(object sender, RoutedEventArgs e) => await RunStartCommandAsync();
