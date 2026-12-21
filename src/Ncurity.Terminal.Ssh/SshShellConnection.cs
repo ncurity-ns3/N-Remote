@@ -26,6 +26,7 @@ public sealed class SshShellConnection : IAsyncDisposable
     }
 
     public string ServerFingerprintSha256 { get; }
+    public bool IsConnected { get; private set; } = true;
     public bool IsShellOpen => _shell is not null;
 
     public static async Task<SshShellConnection> ConnectAsync(SshConnectRequest request, CancellationToken cancellationToken = default)
@@ -227,6 +228,7 @@ public sealed class SshShellConnection : IAsyncDisposable
             _shell = null;
         }
         _client.Dispose();
+        IsConnected = false;
         await ValueTask.CompletedTask;
     }
 }

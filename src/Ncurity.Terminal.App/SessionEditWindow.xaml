@@ -45,6 +45,7 @@
           <Label Grid.Row="2" Content="프로토콜" VerticalAlignment="Center" />
           <ComboBox x:Name="ProtocolBox" Grid.Row="2" Grid.Column="1" AutomationProperties.Name="세션 프로토콜" Margin="0,0,0,6" SelectionChanged="ProtocolBox_SelectionChanged">
             <ComboBoxItem Content="SSH" Tag="Ssh" IsSelected="True" />
+            <ComboBoxItem Content="SFTP" Tag="Sftp" />
             <ComboBoxItem Content="Serial" Tag="Serial" />
             <ComboBoxItem Content="RDP" Tag="Rdp" />
           </ComboBox>
@@ -96,7 +97,7 @@
                    TextWrapping="Wrap" Foreground="{DynamicResource UiMutedBrush}" Visibility="Collapsed"
                    AutomationProperties.Name="비밀번호 안내" />
         <TextBlock x:Name="RdpHint"
-                   Text="RDP는 mstsc.exe로 엽니다. 비밀번호는 명령줄이나 RDP 파일에 넣지 않습니다."
+                   Text="RDP는 이 프로그램 창 안에서 엽니다. 비밀번호는 명령줄이나 RDP 파일에 넣지 않습니다."
                    TextWrapping="Wrap" Foreground="{DynamicResource UiMutedBrush}" Visibility="Collapsed"
                    AutomationProperties.Name="RDP 안내" />
         <TextBlock x:Name="ErrorText" Foreground="#B42318" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.Name="세션 오류" />

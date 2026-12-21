@@ -64,31 +64,31 @@ public partial class SessionEditWindow : Window
         }
 
         var protocol = SelectedProtocol();
-        var ssh = protocol == SessionProtocol.Ssh;
+        var sshLike = protocol is SessionProtocol.Ssh or SessionProtocol.Sftp;
         var serial = protocol == SessionProtocol.Serial;
         var rdp = protocol == SessionProtocol.Rdp;
         HostLabel.Visibility = serial ? Visibility.Collapsed : Visibility.Visible;
         HostBox.Visibility = serial ? Visibility.Collapsed : Visibility.Visible;
         PortLabel.Visibility = serial ? Visibility.Collapsed : Visibility.Visible;
         PortBox.Visibility = serial ? Visibility.Collapsed : Visibility.Visible;
-        UserLabel.Visibility = ssh ? Visibility.Visible : Visibility.Collapsed;
-        UsernameBox.Visibility = ssh ? Visibility.Visible : Visibility.Collapsed;
-        AuthLabel.Visibility = ssh ? Visibility.Visible : Visibility.Collapsed;
-        AuthBox.Visibility = ssh ? Visibility.Visible : Visibility.Collapsed;
+        UserLabel.Visibility = sshLike ? Visibility.Visible : Visibility.Collapsed;
+        UsernameBox.Visibility = sshLike ? Visibility.Visible : Visibility.Collapsed;
+        AuthLabel.Visibility = sshLike ? Visibility.Visible : Visibility.Collapsed;
+        AuthBox.Visibility = sshLike ? Visibility.Visible : Visibility.Collapsed;
         SerialPanel.Visibility = serial ? Visibility.Visible : Visibility.Collapsed;
-        KeyPanel.Visibility = ssh && SelectedAuth() == SessionAuthMethod.PublicKey ? Visibility.Visible : Visibility.Collapsed;
-        PasswordHint.Visibility = ssh && SelectedAuth() != SessionAuthMethod.PublicKey ? Visibility.Visible : Visibility.Collapsed;
+        KeyPanel.Visibility = sshLike && SelectedAuth() == SessionAuthMethod.PublicKey ? Visibility.Visible : Visibility.Collapsed;
+        PasswordHint.Visibility = sshLike && SelectedAuth() != SessionAuthMethod.PublicKey ? Visibility.Visible : Visibility.Collapsed;
         RdpHint.Visibility = rdp ? Visibility.Visible : Visibility.Collapsed;
         if (rdp && (string.IsNullOrWhiteSpace(PortBox.Text) || PortBox.Text.Trim() == "22"))
             PortBox.Text = "3389";
-        if (ssh && PortBox.Text.Trim() == "3389" && _existing is null)
+        if (sshLike && PortBox.Text.Trim() == "3389" && _existing is null)
             PortBox.Text = "22";
     }
 
     private void UpdateAuthPanels()
     {
         if (KeyPanel is null || PasswordHint is null) return;
-        if (SelectedProtocol() != SessionProtocol.Ssh) return;
+        if (SelectedProtocol() is not (SessionProtocol.Ssh or SessionProtocol.Sftp)) return;
         var publicKey = SelectedAuth() == SessionAuthMethod.PublicKey;
         KeyPanel.Visibility = publicKey ? Visibility.Visible : Visibility.Collapsed;
         PasswordHint.Visibility = publicKey ? Visibility.Collapsed : Visibility.Visible;
@@ -316,7 +316,7 @@ public partial class SessionEditWindow : Window
             Username = username,
             AuthMethod = auth,
             PrivateKeyPath = keyPath,
-            Protocol = SessionProtocol.Ssh,
+            Protocol = protocol == SessionProtocol.Sftp ? SessionProtocol.Sftp : SessionProtocol.Ssh,
             CreatedUtc = _existing?.CreatedUtc ?? now,
             UpdatedUtc = now
         };

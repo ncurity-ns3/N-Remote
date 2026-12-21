@@ -12,9 +12,9 @@
         SourceInitialized="Window_SourceInitialized">
   <DockPanel>
     <Menu DockPanel.Dock="Top" AutomationProperties.Name="메뉴">
-      <MenuItem Header="파일">
+        <MenuItem Header="파일">
         <MenuItem.Icon>
-          <Path Data="{StaticResource IconSessions}" Style="{StaticResource MenuStrokeIcon}" />
+          <Path Data="{StaticResource IconFile}" Style="{StaticResource MenuStrokeIcon}" />
         </MenuItem.Icon>
         <MenuItem Header="세션 관리자" Click="SessionManagerMenu_Click">
           <MenuItem.Icon>
@@ -30,7 +30,7 @@
       </MenuItem>
       <MenuItem Header="보기">
         <MenuItem.Icon>
-          <Path Data="{StaticResource IconTheme}" Style="{StaticResource MenuStrokeIcon}" />
+          <Path Data="{StaticResource IconView}" Style="{StaticResource MenuStrokeIcon}" />
         </MenuItem.Icon>
         <MenuItem Header="테마">
           <MenuItem.Icon>
@@ -52,7 +52,7 @@
       </MenuItem>
       <MenuItem Header="도구">
         <MenuItem.Icon>
-          <Path Data="{StaticResource IconSettings}" Style="{StaticResource MenuStrokeIcon}" />
+          <Path Data="{StaticResource IconTools}" Style="{StaticResource MenuStrokeIcon}" />
         </MenuItem.Icon>
         <MenuItem Header="하이라이트 프로필" Click="HighlightMenu_Click">
           <MenuItem.Icon>
@@ -127,10 +127,6 @@
 
     <Border DockPanel.Dock="Top" Background="{DynamicResource UiPanelBrush}" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
       <DockPanel>
-        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,0">
-          <Border Width="10" Height="10" CornerRadius="3" Background="{DynamicResource UiAccentFillBrush}" Margin="0,0,8,0" />
-          <TextBlock Text="NCURITY" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource UiTextBrush}" VerticalAlignment="Center" />
-        </StackPanel>
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
           <Button x:Name="SessionPaneButton" Style="{StaticResource ToolbarIconButton}" Click="SessionPaneButton_Click" ToolTip="세션 창 접기 또는 펼치기" AutomationProperties.Name="세션 창">
             <Path Data="{StaticResource IconSidebar}" Style="{StaticResource StrokeIcon}" />
@@ -149,7 +145,7 @@
             <Path Data="{StaticResource IconDisconnect}" Style="{StaticResource StrokeIcon}" />
           </Button>
           <Button x:Name="SftpButton" Style="{StaticResource ToolbarIconButton}" Click="SftpButton_Click" ToolTip="SFTP" AutomationProperties.Name="SFTP" IsEnabled="False">
-            <Path Data="{StaticResource IconFolder}" Style="{StaticResource StrokeIcon}" />
+            <Path Data="{StaticResource IconSftp}" Style="{StaticResource StrokeIcon}" />
           </Button>
           <Button Style="{StaticResource ToolbarIconButton}" Click="SerialMenu_Click" ToolTip="Serial" AutomationProperties.Name="Serial">
             <Path Data="{StaticResource IconSerial}" Style="{StaticResource StrokeIcon}" />
@@ -240,7 +236,23 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate>
-                <Button Content="{Binding Title}" Tag="{Binding Id}" Click="SessionTab_Click" Margin="0,0,6,0" AutomationProperties.Name="{Binding Title}" />
+                <Button Content="{Binding Title}"
+                        Tag="{Binding Id}"
+                        Click="SessionTab_Click"
+                        AutomationProperties.Name="{Binding Title}">
+                  <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource SessionTabButton}">
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsActive}" Value="True">
+                          <Setter Property="Background" Value="#2563EB" />
+                          <Setter Property="BorderBrush" Value="#93C5FD" />
+                          <Setter Property="Foreground" Value="#FFFFFF" />
+                          <Setter Property="FontWeight" Value="SemiBold" />
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </Button.Style>
+                </Button>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
@@ -250,6 +262,8 @@
           <Grid>
             <wv2:WebView2 x:Name="TerminalView"
                           AutomationProperties.Name="터미널" />
+            <ContentControl x:Name="SftpHost" Visibility="Collapsed" AutomationProperties.Name="SFTP 패널" />
+            <ContentControl x:Name="RdpHost" Visibility="Collapsed" AutomationProperties.Name="RDP 패널" />
             <Border x:Name="StartPage" Background="{DynamicResource TerminalBackgroundBrush}" Padding="40,36">
               <StackPanel VerticalAlignment="Center" MaxWidth="680" HorizontalAlignment="Left">
                 <TextBlock Text="시작" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource TerminalTextBrush}" />

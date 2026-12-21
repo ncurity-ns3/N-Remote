@@ -8,6 +8,7 @@ internal static class SessionDetail
     {
         SessionProtocol.Serial => session.SerialPort + "  " + session.BaudRate,
         SessionProtocol.Rdp => "RDP  " + session.Host + ":" + session.Port,
-        _ => $"{session.Username}@{session.Host}:{session.Port}"
+        SessionProtocol.Sftp => "SFTP  " + session.Username + "@" + session.Host + ":" + session.Port,
+        _ => "SSH  " + session.Username + "@" + session.Host + ":" + session.Port
     };
 }

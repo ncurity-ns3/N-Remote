@@ -23,7 +23,7 @@ public partial class MainWindow : Window
     private SessionProfile? _selectedSession;
     private SessionTreeNode? _selectedNode;
     private HighlightEngine? _highlightEngine;
-    private SftpWindow? _sftpWindow;
+    private readonly Dictionary<string, SftpPane> _sftpPanes = [];
     private bool _broadcastOn;
 
     public MainWindow()
@@ -636,9 +636,18 @@ public partial class MainWindow : Window
                     StatusText.Text = "SFTP는 SSH 연결 후에 열 수 있습니다.";
                     return;
                 }
-                var process = RdpLauncher.Start(session.Host, session.Port);
-                StatusText.Text = "mstsc.exe로 RDP를 열었습니다. 자격 증명은 명령줄에 넣지 않았습니다.";
-                WriteEvidence("rdp-launch.txt", session.Host + ":" + session.Port + Environment.NewLine + RdpLauncher.BuildArguments(session.Host, session.Port) + Environment.NewLine + process.Id);
+                var pane = new RdpPane(session.Host, session.Port);
+                var rdpLive = new LiveRdpSession
+                {
+                    Id = Guid.NewGuid().ToString("N"),
+                    Profile = session,
+                    Pane = pane
+                };
+                _liveSessions.Add(rdpLive);
+                await ActivateSessionAsync(rdpLive);
+                RefreshLiveSessionUi();
+                StatusText.Text = "RDP를 이 창 안에서 열었습니다. 자격 증명은 명령줄에 넣지 않았습니다.";
+                WriteEvidence("rdp-launch.txt", session.Host + ":" + session.Port + Environment.NewLine + "embedded");
                 return;
             }
 
@@ -681,7 +690,8 @@ public partial class MainWindow : Window
             if (trusted is null)
                 _store.SaveKnownHost(session.Host, session.Port, connection.ServerFingerprintSha256);
 
-            await connection.OpenShellAsync();
+            if (session.Protocol != SessionProtocol.Sftp)
+                await connection.OpenShellAsync();
             var live = new LiveSshSession
             {
                 Id = Guid.NewGuid().ToString("N"),
@@ -691,11 +701,16 @@ public partial class MainWindow : Window
             _liveSessions.Add(live);
             await ActivateSessionAsync(live);
             RefreshLiveSessionUi();
-            StatusText.Text = $"연결됨  {session.Username}@{session.Host}:{session.Port}  지문 {connection.ServerFingerprintSha256}";
+            StatusText.Text = session.Protocol == SessionProtocol.Sftp
+                ? $"SFTP 연결됨  {session.Username}@{session.Host}:{session.Port}"
+                : $"연결됨  {session.Username}@{session.Host}:{session.Port}  지문 {connection.ServerFingerprintSha256}";
             WriteEvidence("connected.txt", StatusText.Text + Environment.NewLine + session.AuthMethod);
-            WriteEvidence("read-loop.txt", "started");
-            _ = ReadLoopAsync(live);
-            if (openSftp) await OpenSftpForActiveAsync();
+            if (session.Protocol != SessionProtocol.Sftp)
+            {
+                WriteEvidence("read-loop.txt", "started");
+                _ = ReadLoopAsync(live);
+            }
+            if (session.Protocol == SessionProtocol.Sftp || openSftp) await OpenSftpForActiveAsync();
             else await FocusTerminalAsync();
         }
         catch (Exception ex)
@@ -725,11 +740,7 @@ public partial class MainWindow : Window
         await closing.DisposeAsync();
         _liveSessions.Remove(closing);
         _activeSession = _liveSessions.LastOrDefault();
-        if (_sftpWindow is not null)
-        {
-            _sftpWindow.Close();
-            _sftpWindow = null;
-        }
+        await CloseSftpPaneAsync(closing.Id);
         if (_activeSession is not null) await ActivateSessionAsync(_activeSession);
         else
         {
@@ -750,11 +761,8 @@ public partial class MainWindow : Window
         }
         _liveSessions.Clear();
         _activeSession = null;
-        if (_sftpWindow is not null)
-        {
-            _sftpWindow.Close();
-            _sftpWindow = null;
-        }
+        foreach (var id in _sftpPanes.Keys.ToList())
+            await CloseSftpPaneAsync(id);
         RefreshLiveSessionUi();
     }
 
@@ -775,12 +783,18 @@ public partial class MainWindow : Window
                 "ncurity-windows-lab",
                 "sftp-local");
             Directory.CreateDirectory(local);
-            var sftp = await _activeSession.Ssh.OpenSftpAsync();
-            _sftpWindow = new SftpWindow(sftp, local) { Owner = this };
-            _sftpWindow.Closed += (_, _) => _sftpWindow = null;
-            _sftpWindow.Show();
-            StatusText.Text = "SFTP를 열었습니다. SSH 셸은 유지됩니다.";
-            WriteEvidence("sftp-open.txt", "opened-on-existing-ssh");
+            if (!_sftpPanes.TryGetValue(_activeSession.Id, out var pane))
+            {
+                var sftp = await _activeSession.Ssh.OpenSftpAsync();
+                pane = new SftpPane(sftp, local, allowBackToTerminal: _activeSession.Profile.Protocol != SessionProtocol.Sftp);
+                pane.BackToTerminalRequested += (_, _) => ShowTerminalSurface();
+                _sftpPanes[_activeSession.Id] = pane;
+            }
+            ShowSftpSurface(pane);
+            StatusText.Text = _activeSession.Profile.Protocol == SessionProtocol.Sftp
+                ? "SFTP를 이 창 안에서 열었습니다."
+                : "SFTP를 이 창 안에서 열었습니다. SSH 셸은 유지됩니다.";
+            WriteEvidence("sftp-open.txt", "opened-in-main-window");
         }
         catch (Exception ex)
         {
@@ -850,27 +864,88 @@ public partial class MainWindow : Window
         DisconnectButton.IsEnabled = true;
         SftpButton.IsEnabled = live.SupportsSftp;
         SftpMenuItem.IsEnabled = live.SupportsSftp;
-        if (TerminalView.CoreWebView2 is not null)
+        if (live is LiveRdpSession rdp)
         {
-            await TerminalView.CoreWebView2.ExecuteScriptAsync("window.ncurityClear()");
-            if (live.Output.Length > 0)
-                await WriteTerminalAsync(Encoding.UTF8.GetBytes(live.Output.ToString()));
+            ShowRdpSurface(rdp.Pane);
+        }
+        else if (_sftpPanes.TryGetValue(live.Id, out var pane))
+        {
+            ShowSftpSurface(pane);
+        }
+        else
+        {
+            ShowTerminalSurface();
+            if (TerminalView.CoreWebView2 is not null)
+            {
+                await TerminalView.CoreWebView2.ExecuteScriptAsync("window.ncurityClear()");
+                if (live.Output.Length > 0)
+                    await WriteTerminalAsync(Encoding.UTF8.GetBytes(live.Output.ToString()));
+                await ApplyHighlightsAsync();
+            }
+            await FocusTerminalAsync();
         }
         RefreshLiveSessionUi();
         RefreshBroadcastBar();
-        await FocusTerminalAsync();
     }
 
     private void ShowStartPage(bool visible)
     {
         StartPage.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         TerminalView.Visibility = visible ? Visibility.Collapsed : Visibility.Visible;
+        if (visible)
+        {
+            SftpHost.Visibility = Visibility.Collapsed;
+            RdpHost.Visibility = Visibility.Collapsed;
+            SftpHost.Content = null;
+            RdpHost.Content = null;
+        }
+    }
+
+    private void ShowTerminalSurface()
+    {
+        StartPage.Visibility = Visibility.Collapsed;
+        TerminalView.Visibility = Visibility.Visible;
+        SftpHost.Visibility = Visibility.Collapsed;
+        RdpHost.Visibility = Visibility.Collapsed;
+        SftpHost.Content = null;
+        RdpHost.Content = null;
+    }
+
+    private void ShowSftpSurface(SftpPane pane)
+    {
+        StartPage.Visibility = Visibility.Collapsed;
+        TerminalView.Visibility = Visibility.Collapsed;
+        RdpHost.Visibility = Visibility.Collapsed;
+        RdpHost.Content = null;
+        SftpHost.Content = pane;
+        SftpHost.Visibility = Visibility.Visible;
+    }
+
+    private void ShowRdpSurface(RdpPane pane)
+    {
+        StartPage.Visibility = Visibility.Collapsed;
+        TerminalView.Visibility = Visibility.Collapsed;
+        SftpHost.Visibility = Visibility.Collapsed;
+        SftpHost.Content = null;
+        RdpHost.Content = pane;
+        RdpHost.Visibility = Visibility.Visible;
+    }
+
+    private async Task CloseSftpPaneAsync(string sessionId)
+    {
+        if (!_sftpPanes.Remove(sessionId, out var pane)) return;
+        if (ReferenceEquals(SftpHost.Content, pane))
+        {
+            SftpHost.Content = null;
+            SftpHost.Visibility = Visibility.Collapsed;
+        }
+        await pane.Session.DisposeAsync();
     }
 
     private void RefreshLiveSessionUi()
     {
         SessionTabBar.Visibility = _liveSessions.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        SessionTabList.ItemsSource = _liveSessions.Select(s => new { s.Id, s.Title }).ToList();
+        SessionTabList.ItemsSource = _liveSessions.Select(s => new { s.Id, s.Title, IsActive = ReferenceEquals(s, _activeSession) }).ToList();
         DisconnectButton.IsEnabled = _activeSession is not null;
         SftpButton.IsEnabled = _activeSession?.SupportsSftp == true;
         SftpMenuItem.IsEnabled = _activeSession?.SupportsSftp == true;
@@ -950,22 +1025,23 @@ public partial class MainWindow : Window
             return;
         }
 
+        var want = command.Verb == "sftp" ? SessionProtocol.Sftp : SessionProtocol.Ssh;
         var match = _store?.ListSessions().FirstOrDefault(s =>
-            s.Protocol == SessionProtocol.Ssh &&
+            s.Protocol == want &&
             string.Equals(s.Username, command.Username, StringComparison.OrdinalIgnoreCase) &&
             string.Equals(s.Host, command.Host, StringComparison.OrdinalIgnoreCase) &&
             s.Port == command.Port);
 
         session = match ?? new SessionProfile
         {
-            Id = "adhoc-" + command.Username + "@" + command.Host + ":" + command.Port,
-            Name = command.Username + "@" + command.Host,
+            Id = "adhoc-" + command.Verb + "-" + command.Username + "@" + command.Host + ":" + command.Port,
+            Name = (command.Verb == "sftp" ? "SFTP " : "") + command.Username + "@" + command.Host,
             Folder = "시작",
             Host = command.Host,
             Port = command.Port,
             Username = command.Username,
             AuthMethod = SessionAuthMethod.KeyboardInteractiveThenPassword,
-            Protocol = SessionProtocol.Ssh,
+            Protocol = want,
             CreatedUtc = DateTimeOffset.UtcNow,
             UpdatedUtc = DateTimeOffset.UtcNow
         };
@@ -1163,7 +1239,7 @@ public partial class MainWindow : Window
         var b64 = Convert.ToBase64String(chunk);
         await Dispatcher.InvokeAsync(async () =>
         {
-            await TerminalView.CoreWebView2.ExecuteScriptAsync($"window.ncurityWrite({JsonSerializer.Serialize(b64)})");
+            await TerminalView.CoreWebView2.ExecuteScriptAsync($"await window.ncurityWrite({JsonSerializer.Serialize(b64)})");
         }).Task.Unwrap();
     }
 

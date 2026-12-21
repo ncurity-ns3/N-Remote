@@ -17,6 +17,10 @@
     }
     .xterm-viewport::-webkit-scrollbar { width: 10px; background: #0E141B; }
     .xterm-viewport::-webkit-scrollbar-thumb { background: #2A343B; }
+    .xterm-screen .xterm-decoration-container .xterm-decoration {
+      z-index: 12 !important;
+      pointer-events: none;
+    }
   </style>
 </head>
 <body>
@@ -92,7 +96,9 @@
       const bin = atob(b64);
       const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      term.write(bytes);
+      return new Promise(function (resolve) {
+        term.write(bytes, function () { resolve(true); });
+      });
     };
     window.ncurityApplyHighlights = function (spans) {
       highlightDecorations.forEach(function (d) { d.dispose(); });
@@ -107,7 +113,8 @@
           x: span.start,
           width: span.length,
           foregroundColor: span.color,
-          backgroundColor: currentBackground
+          backgroundColor: "#243140",
+          layer: "top"
         });
         if (deco) highlightDecorations.push(deco);
       });

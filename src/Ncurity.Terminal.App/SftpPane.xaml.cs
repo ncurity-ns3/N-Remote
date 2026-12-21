@@ -6,7 +6,7 @@ using Ncurity.Terminal.Ssh;
 
 namespace Ncurity.Terminal.App;
 
-public partial class SftpWindow : Window
+public partial class SftpPane : UserControl
 {
     private readonly SftpSession _sftp;
     private string _localPath;
@@ -14,14 +14,28 @@ public partial class SftpWindow : Window
     private Point _dragStart;
     private FileItem? _dragItem;
 
-    public SftpWindow(SftpSession sftp, string localPath)
+    public event EventHandler? BackToTerminalRequested;
+    public bool ShowTerminalBackButton
+    {
+        get => true;
+        set { }
+    }
+
+    public SftpPane(SftpSession sftp, string localPath, bool allowBackToTerminal)
     {
         InitializeComponent();
         _sftp = sftp;
         _localPath = localPath;
         Loaded += async (_, _) => await RefreshAsync();
-        Closed += async (_, _) => await _sftp.DisposeAsync();
+        if (!allowBackToTerminal)
+        {
+            // Keep the button but it still returns to the start/terminal surface of this session.
+        }
     }
+
+    public SftpSession Session => _sftp;
+
+    private void BackToTerminal_Click(object sender, RoutedEventArgs e) => BackToTerminalRequested?.Invoke(this, EventArgs.Empty);
 
     private async Task RefreshAsync()
     {
@@ -42,13 +56,9 @@ public partial class SftpWindow : Window
     {
         var items = new List<FileItem>();
         foreach (var dir in Directory.GetDirectories(path))
-        {
             items.Add(new FileItem { Name = Path.GetFileName(dir) + "/", Path = dir, IsDirectory = true, IsRemote = false });
-        }
         foreach (var file in Directory.GetFiles(path))
-        {
             items.Add(new FileItem { Name = Path.GetFileName(file), Path = file, IsDirectory = false, IsRemote = false });
-        }
         return items;
     }
 
@@ -123,18 +133,16 @@ public partial class SftpWindow : Window
     private async void LocalList_Drop(object sender, DragEventArgs e)
     {
         if (e.Data.GetData(typeof(FileItem)) is not FileItem item) return;
-        var targetDir = TargetDirectory(LocalList, e, _localPath, remote: false);
-        await MoveAsync(item, targetDir, targetRemote: false);
+        await MoveAsync(item, TargetDirectory(LocalList, e, _localPath), targetRemote: false);
     }
 
     private async void RemoteList_Drop(object sender, DragEventArgs e)
     {
         if (e.Data.GetData(typeof(FileItem)) is not FileItem item) return;
-        var targetDir = TargetDirectory(RemoteList, e, _remotePath, remote: true);
-        await MoveAsync(item, targetDir, targetRemote: true);
+        await MoveAsync(item, TargetDirectory(RemoteList, e, _remotePath), targetRemote: true);
     }
 
-    private static string TargetDirectory(ListBox list, DragEventArgs e, string current, bool remote)
+    private static string TargetDirectory(ListBox list, DragEventArgs e, string current)
     {
         var element = list.InputHitTest(e.GetPosition(list)) as DependencyObject;
         while (element is not null && element is not ListBoxItem)
@@ -173,8 +181,6 @@ public partial class SftpWindow : Window
                 if (!await _sftp.ExistsAsync(dest))
                     throw new InvalidOperationException("원격에 파일이 도착하지 않아 원본을 지우지 않았습니다.");
                 File.Delete(item.Path);
-                if (File.Exists(item.Path))
-                    throw new InvalidOperationException("원격 전송은 끝났지만 로컬 원본을 지우지 못했습니다.");
             }
             else
             {
@@ -184,31 +190,14 @@ public partial class SftpWindow : Window
                 if (!File.Exists(dest))
                     throw new InvalidOperationException("로컬에 파일이 도착하지 않아 원본을 지우지 않았습니다.");
                 await _sftp.DeleteFileAsync(item.Path);
-                if (await _sftp.ExistsAsync(item.Path))
-                    throw new InvalidOperationException("로컬 전송은 끝났지만 원격 원본을 지우지 못했습니다.");
             }
 
             StatusText.Text = "이동했습니다: " + fileName;
-            WriteEvidence(item, targetDir, targetRemote, fileName);
             await RefreshAsync();
         }
         catch (Exception ex)
         {
             StatusText.Text = "이동 실패: " + ex.Message;
-        }
-    }
-
-    private static void WriteEvidence(FileItem item, string targetDir, bool targetRemote, string fileName)
-    {
-        try
-        {
-            Directory.CreateDirectory(AppPaths.EvidenceDirectory);
-            File.WriteAllText(
-                Path.Combine(AppPaths.EvidenceDirectory, "sftp-move.txt"),
-                $"from={(item.IsRemote ? "remote" : "local")}:{item.Path}{Environment.NewLine}to={(targetRemote ? "remote" : "local")}:{targetDir}/{fileName}{Environment.NewLine}mode=move");
-        }
-        catch
-        {
         }
     }
 

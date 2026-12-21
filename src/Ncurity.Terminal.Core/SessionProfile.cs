@@ -12,7 +12,8 @@ public enum SessionProtocol
 {
     Ssh = 0,
     Serial = 1,
-    Rdp = 2
+    Rdp = 2,
+    Sftp = 3
 }
 
 /// <summary>

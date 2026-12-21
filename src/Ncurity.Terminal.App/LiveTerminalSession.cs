@@ -28,7 +28,7 @@ internal sealed class LiveSshSession : ILiveTerminalSession
     public CancellationTokenSource ReadCts { get; } = new();
     public StringBuilder Output { get; } = new();
     public string Title => Profile.Name;
-    public bool IsOpen => Connection.IsShellOpen;
+    public bool IsOpen => Connection.IsConnected && (Profile.Protocol == SessionProtocol.Sftp || Connection.IsShellOpen);
     public bool SupportsSftp => true;
     public SshShellConnection? Ssh => Connection;
     public Task WriteAsync(string text) => Connection.WriteAsync(text);
