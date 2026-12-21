@@ -32,6 +32,8 @@
   <Geometry x:Key="IconInfo">M12,4 A8,8 0 1 1 12,20 A8,8 0 1 1 12,4 M12,10 V16 M12,7.5 V8</Geometry>
   <Geometry x:Key="IconExit">M10,5 H6 V19 H10 M11,12 H20 M16,8 L20,12 L16,16</Geometry>
   <Geometry x:Key="IconTheme">M12,4 A8,8 0 1 0 12,20 A6,6 0 0 1 12,4</Geometry>
+  <Geometry x:Key="IconSerial">M8,5 H16 V9 H18 V19 H6 V9 H8 Z M9,12 H15 M9,15 H13</Geometry>
+  <Geometry x:Key="IconRdp">M4,6 H20 V16 H4 Z M8,19 H16 M12,16 V19</Geometry>
   <Geometry x:Key="IconChevron">M9,6 L15,12 L9,18</Geometry>
   <Geometry x:Key="IconChevronDown">M6,9 L12,15 L18,9</Geometry>
 </ResourceDictionary>

@@ -33,17 +33,18 @@ internal static class AppPaths
         }
     }
 
-    public static string? EjesHighlightPath
+    public static string? EjesHighlightPath => FindHighlightFile("Ejes.hls");
+
+    public static string? SampleHighlightPath => FindHighlightFile("New Highlight Set (Sample).hls");
+
+    private static string? FindHighlightFile(string fileName)
     {
-        get
+        var candidates = new[]
         {
-            var candidates = new[]
-            {
-                Path.Combine(AppContext.BaseDirectory, "references", "xshell", "Ejes.hls"),
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "N-Remote", "references", "xshell", "Ejes.hls")
-            };
-            return candidates.FirstOrDefault(File.Exists);
-        }
+            Path.Combine(AppContext.BaseDirectory, "references", "xshell", fileName),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "N-Remote", "references", "xshell", fileName)
+        };
+        return candidates.FirstOrDefault(File.Exists);
     }
 
     public static string? LabPrivateKeyPath

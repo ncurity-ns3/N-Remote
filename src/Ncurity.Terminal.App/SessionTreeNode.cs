@@ -12,5 +12,5 @@ public sealed class SessionTreeNode
 
     public string Detail => Session is null
         ? Children.Count + "개"
-        : $"{Session.Username}@{Session.Host}:{Session.Port}";
+        : SessionDetail.Format(Session);
 }

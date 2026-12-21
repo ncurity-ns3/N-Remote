@@ -15,8 +15,8 @@ namespace Ncurity.Terminal.App;
 public partial class MainWindow : Window
 {
     private SqliteTerminalStore? _store;
-    private readonly List<LiveSshSession> _liveSessions = [];
-    private LiveSshSession? _activeSession;
+    private readonly List<ILiveTerminalSession> _liveSessions = [];
+    private ILiveTerminalSession? _activeSession;
     private bool _terminalReady;
     private double _sessionPaneWidth = 240;
     private bool _sessionPaneCollapsed;
@@ -76,11 +76,10 @@ public partial class MainWindow : Window
         if (_store is null) return;
         try
         {
-            EnsureEjesProfile(_store);
-            var profile = _store.LoadHighlightProfile("ejes-original");
-            _highlightEngine = new HighlightEngine(profile);
-            var window = new HighlightProfileWindow(profile) { Owner = this };
-            window.ShowDialog();
+            HighlightProfileLoader.EnsureOriginals(_store);
+            var window = new HighlightProfileWindow(_store, HighlightProfileLoader.LoadActiveId()) { Owner = this };
+            if (window.ShowDialog() == true && window.AppliedProfile is not null)
+                ApplyHighlightProfile(window.AppliedProfile);
         }
         catch (Exception ex)
         {
@@ -412,15 +411,14 @@ public partial class MainWindow : Window
         _store = new SqliteTerminalStore(AppPaths.DatabasePath);
         EnsureLocalLabSession(_store);
         PersistKnownFolders(_store);
-        EnsureEjesProfile(_store);
-        if (_store.ListHighlightProfiles().Any(p => p.Id == "ejes-original"))
-            _highlightEngine = new HighlightEngine(_store.LoadHighlightProfile("ejes-original"));
+        HighlightProfileLoader.EnsureOriginals(_store);
+        ApplyHighlightProfile(LoadActiveHighlightProfile(_store));
         ReloadSessions();
         AssertNoPasswordColumn(_store);
 
-        StatusText.Text = "시작 시 자동 연결하지 않습니다. 세션을 연결하거나 시작 화면에 ssh / sftp 명령을 입력하십시오.";
+        StatusText.Text = "시작 시 자동 연결하지 않습니다. 세션을 연결하거나 시작 화면에 ssh / sftp / serial / rdp 명령을 입력하십시오.";
         ShowStartPage(true);
-        WriteEvidence("sessions.txt", string.Join(Environment.NewLine, _store.ListSessions().Select(s => s.Name + "  " + s.Username + "@" + s.Host + ":" + s.Port)));
+        WriteEvidence("sessions.txt", string.Join(Environment.NewLine, _store.ListSessions().Select(s => s.Name + "  " + SessionDetail.Format(s))));
 
         try
         {
@@ -575,17 +573,24 @@ public partial class MainWindow : Window
             store.SaveFolder(folder);
     }
 
-    private static void EnsureEjesProfile(SqliteTerminalStore store)
+    private static HighlightProfile LoadActiveHighlightProfile(SqliteTerminalStore store)
     {
-        if (store.ListHighlightProfiles().Any(p => p.Id == "ejes-original")) return;
-        var path = AppPaths.EjesHighlightPath;
-        if (path is null) return;
-        var before = File.ReadAllBytes(path);
-        var profile = HlsImporter.ImportOriginal(path, "ejes-original", "Ejes Original");
-        var after = File.ReadAllBytes(path);
-        if (!before.AsSpan().SequenceEqual(after))
-            throw new InvalidOperationException("Import modified the original HLS file.");
-        store.SaveHighlightProfile(profile);
+        var id = HighlightProfileLoader.LoadActiveId();
+        if (store.ListHighlightProfiles().Any(p => p.Id == id))
+            return store.LoadHighlightProfile(id);
+        if (store.ListHighlightProfiles().Any(p => p.Id == "ejes-original"))
+            return store.LoadHighlightProfile("ejes-original");
+        return HighlightProfiles.Off();
+    }
+
+    private void ApplyHighlightProfile(HighlightProfile profile)
+    {
+        _highlightEngine = profile.Rules.Count == 0 ? null : new HighlightEngine(profile);
+        HighlightProfileLoader.SaveActiveId(profile.Id);
+        StatusText.Text = profile.Id == "highlight-off"
+            ? "하이라이트를 껐습니다. 수신 데이터와 복사 텍스트는 바꾸지 않습니다."
+            : "하이라이트 프로필: " + profile.Name;
+        WriteEvidence("highlight-profile.txt", profile.Id + Environment.NewLine + profile.Name + Environment.NewLine + profile.Rules.Count);
     }
 
     private static void AssertNoPasswordColumn(SqliteTerminalStore store)
@@ -623,6 +628,45 @@ public partial class MainWindow : Window
         {
             ConnectButton.IsEnabled = false;
             StatusText.Text = "연결 중...";
+
+            if (session.Protocol == SessionProtocol.Rdp)
+            {
+                if (openSftp)
+                {
+                    StatusText.Text = "SFTP는 SSH 연결 후에 열 수 있습니다.";
+                    return;
+                }
+                var process = RdpLauncher.Start(session.Host, session.Port);
+                StatusText.Text = "mstsc.exe로 RDP를 열었습니다. 자격 증명은 명령줄에 넣지 않았습니다.";
+                WriteEvidence("rdp-launch.txt", session.Host + ":" + session.Port + Environment.NewLine + RdpLauncher.BuildArguments(session.Host, session.Port) + Environment.NewLine + process.Id);
+                return;
+            }
+
+            if (session.Protocol == SessionProtocol.Serial)
+            {
+                if (openSftp)
+                {
+                    StatusText.Text = "SFTP는 SSH 연결 후에 열 수 있습니다.";
+                    return;
+                }
+                var serial = new SerialConsoleConnection(session.SerialPort, session.BaudRate);
+                serial.Open();
+                var serialLive = new LiveSerialSession
+                {
+                    Id = Guid.NewGuid().ToString("N"),
+                    Profile = session,
+                    Connection = serial
+                };
+                _liveSessions.Add(serialLive);
+                await ActivateSessionAsync(serialLive);
+                RefreshLiveSessionUi();
+                StatusText.Text = "연결됨  Serial  " + session.SerialPort + "  " + session.BaudRate;
+                WriteEvidence("connected.txt", StatusText.Text);
+                WriteEvidence("read-loop.txt", "started-serial");
+                _ = ReadLoopAsync(serialLive);
+                await FocusTerminalAsync();
+                return;
+            }
 
             var trusted = _store!.GetKnownHostFingerprint(session.Host, session.Port);
             var connection = await SshShellConnection.ConnectAsync(new SshConnectRequest
@@ -678,7 +722,7 @@ public partial class MainWindow : Window
         if (_activeSession is null) return;
         var closing = _activeSession;
         closing.ReadCts.Cancel();
-        await closing.Connection.DisposeAsync();
+        await closing.DisposeAsync();
         _liveSessions.Remove(closing);
         _activeSession = _liveSessions.LastOrDefault();
         if (_sftpWindow is not null)
@@ -702,7 +746,7 @@ public partial class MainWindow : Window
         foreach (var live in _liveSessions.ToList())
         {
             live.ReadCts.Cancel();
-            await live.Connection.DisposeAsync();
+            await live.DisposeAsync();
         }
         _liveSessions.Clear();
         _activeSession = null;
@@ -718,7 +762,7 @@ public partial class MainWindow : Window
 
     private async Task OpenSftpForActiveAsync()
     {
-        if (_activeSession is null)
+        if (_activeSession is null || !_activeSession.SupportsSftp || _activeSession.Ssh is null)
         {
             StatusText.Text = "SFTP는 SSH 연결 후에 열 수 있습니다.";
             return;
@@ -731,7 +775,7 @@ public partial class MainWindow : Window
                 "ncurity-windows-lab",
                 "sftp-local");
             Directory.CreateDirectory(local);
-            var sftp = await _activeSession.Connection.OpenSftpAsync();
+            var sftp = await _activeSession.Ssh.OpenSftpAsync();
             _sftpWindow = new SftpWindow(sftp, local) { Owner = this };
             _sftpWindow.Closed += (_, _) => _sftpWindow = null;
             _sftpWindow.Show();
@@ -745,14 +789,14 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task ReadLoopAsync(LiveSshSession live)
+    private async Task ReadLoopAsync(ILiveTerminalSession live)
     {
         var buffer = new byte[4096];
         try
         {
             while (!live.ReadCts.IsCancellationRequested)
             {
-                var (eof, read) = await live.Connection.ReadAsync(buffer, live.ReadCts.Token);
+                var (eof, read) = await live.ReadAsync(buffer, live.ReadCts.Token);
                 if (read > 0)
                 {
                     var chunk = buffer.AsSpan(0, read).ToArray();
@@ -765,7 +809,28 @@ public partial class MainWindow : Window
                         await ApplyHighlightsAsync();
                     }
                 }
-                if (eof) break;
+                if (eof)
+                {
+                    if (live.Profile.Protocol == SessionProtocol.Serial)
+                    {
+                        await Dispatcher.InvokeAsync(async () =>
+                        {
+                            if (_liveSessions.Contains(live))
+                            {
+                                if (ReferenceEquals(_activeSession, live)) await DisconnectActiveAsync();
+                                else
+                                {
+                                    live.ReadCts.Cancel();
+                                    await live.DisposeAsync();
+                                    _liveSessions.Remove(live);
+                                    RefreshLiveSessionUi();
+                                }
+                                StatusText.Text = "시리얼 연결이 끊어졌습니다. USB를 뽑아도 앱은 종료되지 않습니다.";
+                            }
+                        }).Task.Unwrap();
+                    }
+                    break;
+                }
             }
         }
         catch (OperationCanceledException)
@@ -778,13 +843,13 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task ActivateSessionAsync(LiveSshSession live)
+    private async Task ActivateSessionAsync(ILiveTerminalSession live)
     {
         _activeSession = live;
         ShowStartPage(false);
         DisconnectButton.IsEnabled = true;
-        SftpButton.IsEnabled = true;
-        SftpMenuItem.IsEnabled = true;
+        SftpButton.IsEnabled = live.SupportsSftp;
+        SftpMenuItem.IsEnabled = live.SupportsSftp;
         if (TerminalView.CoreWebView2 is not null)
         {
             await TerminalView.CoreWebView2.ExecuteScriptAsync("window.ncurityClear()");
@@ -807,8 +872,8 @@ public partial class MainWindow : Window
         SessionTabBar.Visibility = _liveSessions.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         SessionTabList.ItemsSource = _liveSessions.Select(s => new { s.Id, s.Title }).ToList();
         DisconnectButton.IsEnabled = _activeSession is not null;
-        SftpButton.IsEnabled = _activeSession is not null;
-        SftpMenuItem.IsEnabled = _activeSession is not null;
+        SftpButton.IsEnabled = _activeSession?.SupportsSftp == true;
+        SftpMenuItem.IsEnabled = _activeSession?.SupportsSftp == true;
         ConnectButton.IsEnabled = true;
     }
 
@@ -836,12 +901,62 @@ public partial class MainWindow : Window
             return;
         }
 
+        SessionProfile session;
+        if (command.Verb == "serial")
+        {
+            session = _store?.ListSessions().FirstOrDefault(s =>
+                s.Protocol == SessionProtocol.Serial &&
+                string.Equals(s.SerialPort, command.Host, StringComparison.OrdinalIgnoreCase) &&
+                s.BaudRate == command.BaudRate)
+                ?? new SessionProfile
+                {
+                    Id = "adhoc-serial-" + command.Host + "-" + command.BaudRate,
+                    Name = command.Host + " " + command.BaudRate,
+                    Folder = "시작",
+                    Host = command.Host,
+                    Port = command.BaudRate,
+                    Username = "serial",
+                    Protocol = SessionProtocol.Serial,
+                    SerialPort = command.Host,
+                    BaudRate = command.BaudRate,
+                    CreatedUtc = DateTimeOffset.UtcNow,
+                    UpdatedUtc = DateTimeOffset.UtcNow
+                };
+            WriteEvidence("start-command.txt", "serial " + command.Host + " " + command.BaudRate);
+            await ConnectSessionAsync(session, openSftp: false);
+            return;
+        }
+
+        if (command.Verb == "rdp")
+        {
+            session = _store?.ListSessions().FirstOrDefault(s =>
+                s.Protocol == SessionProtocol.Rdp &&
+                string.Equals(s.Host, command.Host, StringComparison.OrdinalIgnoreCase) &&
+                s.Port == command.Port)
+                ?? new SessionProfile
+                {
+                    Id = "adhoc-rdp-" + command.Host + ":" + command.Port,
+                    Name = "RDP " + command.Host,
+                    Folder = "시작",
+                    Host = command.Host,
+                    Port = command.Port,
+                    Username = "",
+                    Protocol = SessionProtocol.Rdp,
+                    CreatedUtc = DateTimeOffset.UtcNow,
+                    UpdatedUtc = DateTimeOffset.UtcNow
+                };
+            WriteEvidence("start-command.txt", "rdp " + command.Host + ":" + command.Port);
+            await ConnectSessionAsync(session, openSftp: false);
+            return;
+        }
+
         var match = _store?.ListSessions().FirstOrDefault(s =>
+            s.Protocol == SessionProtocol.Ssh &&
             string.Equals(s.Username, command.Username, StringComparison.OrdinalIgnoreCase) &&
             string.Equals(s.Host, command.Host, StringComparison.OrdinalIgnoreCase) &&
             s.Port == command.Port);
 
-        var session = match ?? new SessionProfile
+        session = match ?? new SessionProfile
         {
             Id = "adhoc-" + command.Username + "@" + command.Host + ":" + command.Port,
             Name = command.Username + "@" + command.Host,
@@ -850,12 +965,33 @@ public partial class MainWindow : Window
             Port = command.Port,
             Username = command.Username,
             AuthMethod = SessionAuthMethod.KeyboardInteractiveThenPassword,
+            Protocol = SessionProtocol.Ssh,
             CreatedUtc = DateTimeOffset.UtcNow,
             UpdatedUtc = DateTimeOffset.UtcNow
         };
 
         WriteEvidence("start-command.txt", command.Verb + " " + command.Username + "@" + command.Host + ":" + command.Port);
         await ConnectSessionAsync(session, openSftp: command.Verb == "sftp");
+    }
+
+    private async void SerialMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedSession?.Protocol == SessionProtocol.Serial)
+        {
+            await ConnectSessionAsync(_selectedSession, openSftp: false);
+            return;
+        }
+        StatusText.Text = "Serial 세션을 선택하거나 세션 속성에서 Serial을 저장한 뒤 연결하십시오.";
+    }
+
+    private async void RdpMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedSession?.Protocol == SessionProtocol.Rdp)
+        {
+            await ConnectSessionAsync(_selectedSession, openSftp: false);
+            return;
+        }
+        StatusText.Text = "RDP 세션을 선택하거나 세션 속성에서 RDP를 저장한 뒤 연결하십시오.";
     }
 
     private void BroadcastMenu_Click(object sender, RoutedEventArgs e)
@@ -899,11 +1035,13 @@ public partial class MainWindow : Window
             : "대상: " + string.Join(", ", targets.Select(t => t.Profile.Name + " (" + FolderName(t.Profile) + ")"));
     }
 
-    private List<LiveSshSession> BroadcastTargets()
+    private List<ILiveTerminalSession> BroadcastTargets()
     {
         if (_activeSession is null) return [];
         var folder = FolderName(_activeSession.Profile);
-        return _liveSessions.Where(s => string.Equals(FolderName(s.Profile), folder, StringComparison.CurrentCulture)).ToList();
+        return _liveSessions.Where(s =>
+            s.Ssh is not null &&
+            string.Equals(FolderName(s.Profile), folder, StringComparison.CurrentCulture)).ToList();
     }
 
     private static string FolderName(SessionProfile session) =>
@@ -954,7 +1092,7 @@ public partial class MainWindow : Window
         }
 
         foreach (var target in targets)
-            await target.Connection.WriteAsync(command + "\n");
+            await target.WriteAsync(command + "\n");
 
         WriteEvidence("broadcast-send.txt", command + Environment.NewLine + names);
         StatusText.Text = "브로드캐스트를 보냈습니다. 대상 " + targets.Count + "개";
@@ -976,11 +1114,11 @@ public partial class MainWindow : Window
                     await ApplyTerminalThemeAsync();
                     break;
                 case "input":
-                    if (_activeSession?.Connection is { IsShellOpen: true })
+                    if (_activeSession is { IsOpen: true })
                     {
                         var data = root.GetProperty("data").GetString() ?? "";
                         AppendEvidence("terminal-input.txt", data);
-                        await _activeSession.Connection.WriteAsync(data);
+                        await _activeSession.WriteAsync(data);
                     }
                     break;
                 case "ime":
@@ -990,11 +1128,11 @@ public partial class MainWindow : Window
                     AppendEvidence("ime-events.txt", imeKind + " data=" + imeData + " value=" + imeValue);
                     break;
                 case "resize":
-                    if (_activeSession?.Connection is { IsShellOpen: true })
+                    if (_activeSession is { IsOpen: true })
                     {
                         var cols = root.GetProperty("cols").GetInt32();
                         var rows = root.GetProperty("rows").GetInt32();
-                        if (cols > 1 && rows > 0) _activeSession.Connection.SetTerminalSize(cols, rows);
+                        if (cols > 1 && rows > 0) _activeSession.SetTerminalSize(cols, rows);
                     }
                     break;
                 case "copy":

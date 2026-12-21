@@ -27,11 +27,11 @@ public sealed class SqliteTerminalStore : IDisposable
         using var cmd = _connection.CreateCommand();
         cmd.CommandText =
             """
-            INSERT INTO sessions (id, name, folder, host, port, username, auth_method, private_key_path, created_utc, updated_utc)
-            VALUES ($id, $name, $folder, $host, $port, $username, $auth, $key, $created, $updated)
+            INSERT INTO sessions (id, name, folder, host, port, username, auth_method, private_key_path, protocol, serial_port, baud_rate, created_utc, updated_utc)
+            VALUES ($id, $name, $folder, $host, $port, $username, $auth, $key, $protocol, $serial, $baud, $created, $updated)
             ON CONFLICT(id) DO UPDATE SET
               name=$name, folder=$folder, host=$host, port=$port, username=$username,
-              auth_method=$auth, private_key_path=$key, updated_utc=$updated;
+              auth_method=$auth, private_key_path=$key, protocol=$protocol, serial_port=$serial, baud_rate=$baud, updated_utc=$updated;
             """;
         cmd.Parameters.AddWithValue("$id", session.Id);
         cmd.Parameters.AddWithValue("$name", session.Name);
@@ -41,6 +41,9 @@ public sealed class SqliteTerminalStore : IDisposable
         cmd.Parameters.AddWithValue("$username", session.Username);
         cmd.Parameters.AddWithValue("$auth", session.AuthMethod.ToString());
         cmd.Parameters.AddWithValue("$key", (object?)session.PrivateKeyPath ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$protocol", session.Protocol.ToString());
+        cmd.Parameters.AddWithValue("$serial", session.SerialPort ?? "");
+        cmd.Parameters.AddWithValue("$baud", session.BaudRate <= 0 ? 115200 : session.BaudRate);
         cmd.Parameters.AddWithValue("$created", session.CreatedUtc.UtcDateTime.ToString("O"));
         cmd.Parameters.AddWithValue("$updated", session.UpdatedUtc.UtcDateTime.ToString("O"));
         cmd.ExecuteNonQuery();
@@ -52,7 +55,7 @@ public sealed class SqliteTerminalStore : IDisposable
         using var cmd = _connection.CreateCommand();
         cmd.CommandText =
             """
-            SELECT id, name, folder, host, port, username, auth_method, private_key_path, created_utc, updated_utc
+            SELECT id, name, folder, host, port, username, auth_method, private_key_path, created_utc, updated_utc, protocol, serial_port, baud_rate
             FROM sessions ORDER BY name;
             """;
         using var reader = cmd.ExecuteReader();
@@ -70,7 +73,12 @@ public sealed class SqliteTerminalStore : IDisposable
                 AuthMethod = Enum.Parse<SessionAuthMethod>(reader.GetString(6)),
                 PrivateKeyPath = reader.IsDBNull(7) ? null : reader.GetString(7),
                 CreatedUtc = DateTimeOffset.Parse(reader.GetString(8)),
-                UpdatedUtc = DateTimeOffset.Parse(reader.GetString(9))
+                UpdatedUtc = DateTimeOffset.Parse(reader.GetString(9)),
+                Protocol = reader.FieldCount > 10 && !reader.IsDBNull(10) && Enum.TryParse<SessionProtocol>(reader.GetString(10), out var protocol)
+                    ? protocol
+                    : SessionProtocol.Ssh,
+                SerialPort = reader.FieldCount > 11 && !reader.IsDBNull(11) ? reader.GetString(11) : "",
+                BaudRate = reader.FieldCount > 12 && !reader.IsDBNull(12) ? reader.GetInt32(12) : 115200
             });
         }
         return list;
@@ -384,6 +392,17 @@ public sealed class SqliteTerminalStore : IDisposable
               PRIMARY KEY (profile_id, number)
             );
             """;
+        cmd.ExecuteNonQuery();
+        EnsureSessionColumn("protocol", "TEXT NOT NULL DEFAULT 'Ssh'");
+        EnsureSessionColumn("serial_port", "TEXT NOT NULL DEFAULT ''");
+        EnsureSessionColumn("baud_rate", "INTEGER NOT NULL DEFAULT 115200");
+    }
+
+    private void EnsureSessionColumn(string name, string definition)
+    {
+        if (SessionColumnNames().Any(c => string.Equals(c, name, StringComparison.OrdinalIgnoreCase))) return;
+        using var cmd = _connection.CreateCommand();
+        cmd.CommandText = "ALTER TABLE sessions ADD COLUMN " + name + " " + definition + ";";
         cmd.ExecuteNonQuery();
     }
 }

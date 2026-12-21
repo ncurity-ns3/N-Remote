@@ -2,8 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="세션 속성"
-        Width="500" Height="560"
-        MinWidth="460" MinHeight="520"
+        Width="520" Height="620"
+        MinWidth="480" MinHeight="540"
         ResizeMode="CanResize"
         WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False"
@@ -33,6 +33,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
           </Grid.RowDefinitions>
 
           <Label Grid.Row="0" Content="이름" VerticalAlignment="Center" />
@@ -42,20 +43,22 @@
           <TextBox x:Name="FolderBox" Grid.Row="1" Grid.Column="1" AutomationProperties.Name="세션 폴더" Margin="0,0,0,6" />
 
           <Label Grid.Row="2" Content="프로토콜" VerticalAlignment="Center" />
-          <ComboBox x:Name="ProtocolBox" Grid.Row="2" Grid.Column="1" AutomationProperties.Name="세션 프로토콜" Margin="0,0,0,6">
-            <ComboBoxItem Content="SSH" Tag="SSH" IsSelected="True" />
+          <ComboBox x:Name="ProtocolBox" Grid.Row="2" Grid.Column="1" AutomationProperties.Name="세션 프로토콜" Margin="0,0,0,6" SelectionChanged="ProtocolBox_SelectionChanged">
+            <ComboBoxItem Content="SSH" Tag="Ssh" IsSelected="True" />
+            <ComboBoxItem Content="Serial" Tag="Serial" />
+            <ComboBoxItem Content="RDP" Tag="Rdp" />
           </ComboBox>
 
-          <Label Grid.Row="3" Content="호스트" VerticalAlignment="Center" />
+          <Label x:Name="HostLabel" Grid.Row="3" Content="호스트" VerticalAlignment="Center" />
           <TextBox x:Name="HostBox" Grid.Row="3" Grid.Column="1" AutomationProperties.Name="세션 호스트" Margin="0,0,0,6" />
 
-          <Label Grid.Row="4" Content="포트" VerticalAlignment="Center" />
+          <Label x:Name="PortLabel" Grid.Row="4" Content="포트" VerticalAlignment="Center" />
           <TextBox x:Name="PortBox" Grid.Row="4" Grid.Column="1" AutomationProperties.Name="세션 포트" Margin="0,0,0,6" />
 
-          <Label Grid.Row="5" Content="사용자" VerticalAlignment="Center" />
+          <Label x:Name="UserLabel" Grid.Row="5" Content="사용자" VerticalAlignment="Center" />
           <TextBox x:Name="UsernameBox" Grid.Row="5" Grid.Column="1" AutomationProperties.Name="세션 사용자" Margin="0,0,0,6" />
 
-          <Label Grid.Row="6" Content="인증" VerticalAlignment="Center" />
+          <Label x:Name="AuthLabel" Grid.Row="6" Content="인증" VerticalAlignment="Center" />
           <ComboBox x:Name="AuthBox" Grid.Row="6" Grid.Column="1" AutomationProperties.Name="세션 인증" SelectionChanged="AuthBox_SelectionChanged">
             <ComboBoxItem Content="Keyboard Interactive 후 비밀번호" Tag="KeyboardInteractiveThenPassword" />
             <ComboBoxItem Content="Keyboard Interactive" Tag="KeyboardInteractive" />
@@ -63,6 +66,22 @@
             <ComboBoxItem Content="공개키" Tag="PublicKey" />
           </ComboBox>
         </Grid>
+
+        <StackPanel x:Name="SerialPanel" Visibility="Collapsed">
+          <Label Content="COM 포트" />
+          <DockPanel Margin="0,0,0,8">
+            <Button DockPanel.Dock="Right" Content="다시 찾기" Click="RefreshPorts_Click" Margin="8,0,0,0" AutomationProperties.Name="COM 포트 다시 찾기" />
+            <ComboBox x:Name="SerialPortBox" AutomationProperties.Name="COM 포트" />
+          </DockPanel>
+          <Label Content="속도" />
+          <ComboBox x:Name="BaudBox" AutomationProperties.Name="시리얼 속도" Margin="0,0,0,8">
+            <ComboBoxItem Content="9600" Tag="9600" />
+            <ComboBoxItem Content="19200" Tag="19200" />
+            <ComboBoxItem Content="115200" Tag="115200" IsSelected="True" />
+          </ComboBox>
+          <TextBlock x:Name="SerialHint" Text="연결된 COM 포트와 장치 이름을 보여 줍니다. USB를 뽑아도 앱은 종료되지 않습니다."
+                     TextWrapping="Wrap" Foreground="{DynamicResource UiMutedBrush}" Margin="0,0,0,8" />
+        </StackPanel>
 
         <StackPanel x:Name="KeyPanel">
           <Label Content="개인키 경로" />
@@ -76,6 +95,10 @@
                    Text="Keyboard Interactive와 비밀번호는 연결할 때만 입력합니다. 기본 순서는 Keyboard Interactive 다음 비밀번호입니다. 저장하지 않습니다."
                    TextWrapping="Wrap" Foreground="{DynamicResource UiMutedBrush}" Visibility="Collapsed"
                    AutomationProperties.Name="비밀번호 안내" />
+        <TextBlock x:Name="RdpHint"
+                   Text="RDP는 mstsc.exe로 엽니다. 비밀번호는 명령줄이나 RDP 파일에 넣지 않습니다."
+                   TextWrapping="Wrap" Foreground="{DynamicResource UiMutedBrush}" Visibility="Collapsed"
+                   AutomationProperties.Name="RDP 안내" />
         <TextBlock x:Name="ErrorText" Foreground="#B42318" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.Name="세션 오류" />
       </StackPanel>
     </ScrollViewer>

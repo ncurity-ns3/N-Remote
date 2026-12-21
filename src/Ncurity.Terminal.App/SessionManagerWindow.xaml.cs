@@ -144,6 +144,6 @@ public partial class SessionManagerWindow : Window
         public SessionProfile Session { get; }
         public string Name => Session.Name;
         public string Detail => (string.IsNullOrWhiteSpace(Session.Folder) ? "기본" : Session.Folder)
-            + "  " + Session.Username + "@" + Session.Host + ":" + Session.Port;
+            + "  " + SessionDetail.Format(Session);
     }
 }

@@ -18,6 +18,7 @@ public partial class SessionEditWindow : Window
         _existing = existing;
         HeadingText.Text = existing is null ? "새 세션" : "세션 속성";
         Title = HeadingText.Text;
+        RefreshPorts();
 
         if (existing is null)
         {
@@ -28,6 +29,8 @@ public partial class SessionEditWindow : Window
             UsernameBox.Text = "";
             KeyPathBox.Text = "";
             SelectAuth(SessionAuthMethod.KeyboardInteractiveThenPassword);
+            SelectProtocol(SessionProtocol.Ssh);
+            SelectBaud(115200);
         }
         else
         {
@@ -38,20 +41,81 @@ public partial class SessionEditWindow : Window
             UsernameBox.Text = existing.Username;
             KeyPathBox.Text = existing.PrivateKeyPath ?? "";
             SelectAuth(existing.AuthMethod);
+            SelectProtocol(existing.Protocol);
+            SelectBaud(existing.BaudRate);
+            SelectPort(existing.SerialPort);
         }
 
-        ProtocolBox.SelectedIndex = 0;
-        UpdateAuthPanels();
+        UpdateProtocolPanels();
         Loaded += (_, _) => NameBox.Focus();
     }
 
+    private void ProtocolBox_SelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateProtocolPanels();
     private void AuthBox_SelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateAuthPanels();
+    private void RefreshPorts_Click(object sender, RoutedEventArgs e) => RefreshPorts();
+
+    private void UpdateProtocolPanels()
+    {
+        var protocol = SelectedProtocol();
+        var ssh = protocol == SessionProtocol.Ssh;
+        var serial = protocol == SessionProtocol.Serial;
+        var rdp = protocol == SessionProtocol.Rdp;
+        HostLabel.Visibility = serial ? Visibility.Collapsed : Visibility.Visible;
+        HostBox.Visibility = serial ? Visibility.Collapsed : Visibility.Visible;
+        PortLabel.Visibility = serial ? Visibility.Collapsed : Visibility.Visible;
+        PortBox.Visibility = serial ? Visibility.Collapsed : Visibility.Visible;
+        UserLabel.Visibility = ssh ? Visibility.Visible : Visibility.Collapsed;
+        UsernameBox.Visibility = ssh ? Visibility.Visible : Visibility.Collapsed;
+        AuthLabel.Visibility = ssh ? Visibility.Visible : Visibility.Collapsed;
+        AuthBox.Visibility = ssh ? Visibility.Visible : Visibility.Collapsed;
+        SerialPanel.Visibility = serial ? Visibility.Visible : Visibility.Collapsed;
+        KeyPanel.Visibility = ssh && SelectedAuth() == SessionAuthMethod.PublicKey ? Visibility.Visible : Visibility.Collapsed;
+        PasswordHint.Visibility = ssh && SelectedAuth() != SessionAuthMethod.PublicKey ? Visibility.Visible : Visibility.Collapsed;
+        RdpHint.Visibility = rdp ? Visibility.Visible : Visibility.Collapsed;
+        if (rdp && (string.IsNullOrWhiteSpace(PortBox.Text) || PortBox.Text.Trim() == "22"))
+            PortBox.Text = "3389";
+        if (ssh && PortBox.Text.Trim() == "3389" && _existing is null)
+            PortBox.Text = "22";
+    }
 
     private void UpdateAuthPanels()
     {
+        if (SelectedProtocol() != SessionProtocol.Ssh) return;
         var publicKey = SelectedAuth() == SessionAuthMethod.PublicKey;
         KeyPanel.Visibility = publicKey ? Visibility.Visible : Visibility.Collapsed;
         PasswordHint.Visibility = publicKey ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void RefreshPorts()
+    {
+        var selected = SelectedPortName();
+        SerialPortBox.Items.Clear();
+        foreach (var port in SerialPortCatalog.List())
+        {
+            SerialPortBox.Items.Add(new ComboBoxItem
+            {
+                Content = port.DisplayName,
+                Tag = port.PortName
+            });
+        }
+        if (SerialPortBox.Items.Count == 0)
+        {
+            SerialPortBox.Items.Add(new ComboBoxItem { Content = "COM 포트 없음", Tag = "" });
+        }
+        SelectPort(selected);
+    }
+
+    private void SelectProtocol(SessionProtocol protocol)
+    {
+        foreach (ComboBoxItem item in ProtocolBox.Items)
+        {
+            if (item.Tag as string == protocol.ToString())
+            {
+                ProtocolBox.SelectedItem = item;
+                return;
+            }
+        }
+        ProtocolBox.SelectedIndex = 0;
     }
 
     private void SelectAuth(SessionAuthMethod method)
@@ -67,6 +131,48 @@ public partial class SessionEditWindow : Window
         AuthBox.SelectedIndex = 0;
     }
 
+    private void SelectBaud(int baud)
+    {
+        foreach (ComboBoxItem item in BaudBox.Items)
+        {
+            if (item.Tag as string == baud.ToString())
+            {
+                BaudBox.SelectedItem = item;
+                return;
+            }
+        }
+        BaudBox.SelectedIndex = 2;
+    }
+
+    private void SelectPort(string? portName)
+    {
+        if (string.IsNullOrWhiteSpace(portName))
+        {
+            if (SerialPortBox.Items.Count > 0) SerialPortBox.SelectedIndex = 0;
+            return;
+        }
+        foreach (ComboBoxItem item in SerialPortBox.Items)
+        {
+            if (string.Equals(item.Tag as string, portName, StringComparison.OrdinalIgnoreCase))
+            {
+                SerialPortBox.SelectedItem = item;
+                return;
+            }
+        }
+        SerialPortBox.Items.Add(new ComboBoxItem { Content = portName, Tag = portName });
+        SerialPortBox.SelectedIndex = SerialPortBox.Items.Count - 1;
+    }
+
+    private SessionProtocol SelectedProtocol()
+    {
+        if (ProtocolBox.SelectedItem is ComboBoxItem item && item.Tag is string tag &&
+            Enum.TryParse<SessionProtocol>(tag, out var protocol))
+        {
+            return protocol;
+        }
+        return SessionProtocol.Ssh;
+    }
+
     private SessionAuthMethod SelectedAuth()
     {
         if (AuthBox.SelectedItem is ComboBoxItem item && item.Tag is string tag &&
@@ -75,6 +181,16 @@ public partial class SessionEditWindow : Window
             return method;
         }
         return SessionAuthMethod.KeyboardInteractiveThenPassword;
+    }
+
+    private string SelectedPortName() =>
+        SerialPortBox.SelectedItem is ComboBoxItem item ? item.Tag as string ?? "" : "";
+
+    private int SelectedBaud()
+    {
+        if (BaudBox.SelectedItem is ComboBoxItem item && int.TryParse(item.Tag as string, out var baud))
+            return baud;
+        return 115200;
     }
 
     private void BrowseKey_Click(object sender, RoutedEventArgs e)
@@ -93,27 +209,80 @@ public partial class SessionEditWindow : Window
         ErrorText.Text = "";
         var name = NameBox.Text.Trim();
         var folder = FolderBox.Text.Trim();
-        var host = HostBox.Text.Trim();
-        var username = UsernameBox.Text.Trim();
+        var protocol = SelectedProtocol();
         if (string.IsNullOrWhiteSpace(name))
         {
             ErrorText.Text = "이름을 입력하십시오.";
             return;
         }
+
+        var now = DateTimeOffset.UtcNow;
+        if (protocol == SessionProtocol.Serial)
+        {
+            var portName = SelectedPortName();
+            if (string.IsNullOrWhiteSpace(portName))
+            {
+                ErrorText.Text = "COM 포트를 선택하십시오.";
+                return;
+            }
+            var baud = SelectedBaud();
+            if (!SerialPortCatalog.SupportedBaudRates.Contains(baud))
+            {
+                ErrorText.Text = "속도는 9600, 19200, 115200만 사용합니다.";
+                return;
+            }
+            SavedSession = new SessionProfile
+            {
+                Id = _existing?.Id ?? Guid.NewGuid().ToString("N"),
+                Name = name,
+                Folder = folder,
+                Host = portName,
+                Port = baud,
+                Username = "serial",
+                Protocol = SessionProtocol.Serial,
+                SerialPort = portName,
+                BaudRate = baud,
+                CreatedUtc = _existing?.CreatedUtc ?? now,
+                UpdatedUtc = now
+            };
+            DialogResult = true;
+            return;
+        }
+
+        var host = HostBox.Text.Trim();
         if (string.IsNullOrWhiteSpace(host))
         {
             ErrorText.Text = "호스트를 입력하십시오.";
             return;
         }
-        if (string.IsNullOrWhiteSpace(username))
-        {
-            ErrorText.Text = "사용자를 입력하십시오.";
-            return;
-        }
-
         if (!int.TryParse(PortBox.Text.Trim(), out var port) || port is < 1 or > 65535)
         {
             ErrorText.Text = "포트는 1부터 65535 사이의 숫자여야 합니다.";
+            return;
+        }
+
+        if (protocol == SessionProtocol.Rdp)
+        {
+            SavedSession = new SessionProfile
+            {
+                Id = _existing?.Id ?? Guid.NewGuid().ToString("N"),
+                Name = name,
+                Folder = folder,
+                Host = host,
+                Port = port,
+                Username = "",
+                Protocol = SessionProtocol.Rdp,
+                CreatedUtc = _existing?.CreatedUtc ?? now,
+                UpdatedUtc = now
+            };
+            DialogResult = true;
+            return;
+        }
+
+        var username = UsernameBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(username))
+        {
+            ErrorText.Text = "사용자를 입력하십시오.";
             return;
         }
 
@@ -129,7 +298,6 @@ public partial class SessionEditWindow : Window
             }
         }
 
-        var now = DateTimeOffset.UtcNow;
         SavedSession = new SessionProfile
         {
             Id = _existing?.Id ?? Guid.NewGuid().ToString("N"),
@@ -140,6 +308,7 @@ public partial class SessionEditWindow : Window
             Username = username,
             AuthMethod = auth,
             PrivateKeyPath = keyPath,
+            Protocol = SessionProtocol.Ssh,
             CreatedUtc = _existing?.CreatedUtc ?? now,
             UpdatedUtc = now
         };

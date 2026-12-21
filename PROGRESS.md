@@ -369,3 +369,29 @@ WPF UI는 아직 빌드되지 않았다. 동작하지 않는 화면은 만들지
 | UI-48 | 한국어 IME | NOT TESTED | 키 입력이 필요해 이번 실측 없음. 터미널은 xterm helper textarea와 composition 이벤트를 유지 |
 | UI-49 | 한국어 복사/붙여넣기 | NOT TESTED | 클립보드 실측 없음. 도구 메뉴에 터미널 복사/붙여넣기/모두 선택을 연결함 |
 | UI-50 | Serial, RDP 버튼 | PASS | 동작하지 않는 Serial/RDP 버튼은 넣지 않음 |
+
+## 17. Serial, RDP, 하이라이트 프로필 관리
+
+- 일자: 2026-12-21
+- 브랜치: `cursor/phase-1-wpf-e787` (로컬, Push 없음)
+- 사용자 데스크톱은 건드리지 않았다. 마우스, 키 입력, 창 앞으로 가져오기, 새 창 실행을 하지 않았다.
+- 이번 확인 시작 때 `NcurityTerminal` 프로세스는 없었다. 창을 다시 실행하지 않았다.
+- 연결 검증은 로컬 `127.0.0.1:2222`만 사용했다. `192.168.42.5`에는 연결하지 않았다.
+- 빌드 출력: `C:\Users\ejes3\ncurity-windows-lab\build-serial-rdp`
+
+| ID | 항목 | 결과 | 근거 |
+| --- | --- | --- | --- |
+| UI-51 | Serial/RDP/하이라이트 코드와 빌드 | PASS | Release 빌드 오류 0, 경고 0 |
+| SER-01 | 속도 9600/19200/115200 | PASS | 세션 속도와 시작 명령이 세 값만 받음 |
+| SER-02 | COM 장치 이름 검색 | PASS | `SerialPortCatalog`가 COM 이름과 PnP 캡션을 조회. 이번 PC COM 개수 0 |
+| SER-03 | USB 분리 내성 | NOT TESTED | COM 포트가 없어 실제 연결과 분리를 하지 않음. 수신 오류는 세션만 닫고 앱은 유지하도록 코드에 넣음 |
+| SER-04 | 실제 Serial 콘솔 입출력 | NOT TESTED | COM 포트 없음. 없는 `COM255` 열기는 `FileNotFoundException`으로 잡힘 |
+| RDP-01 | mstsc.exe 실행 | NOT TESTED | `mstsc.exe`는 있음. 데스크톱에 창이 뜨므로 실행하지 않음 |
+| RDP-02 | 명령줄/평문 RDP 파일에 자격 증명 없음 | PASS | 인자는 `/v:host` 또는 `/v:host:port`. password/`/p:` 없음. RDP 파일을 만들지 않음 |
+| RDP-03 | 임베디드 RDP | NOT TESTED | 1차는 mstsc. ActiveX는 이후 검토 |
+| HL-01 | 원본 가져오기, 규칙 날조 없음 | PASS | Ejes 18개, Sample 5개. 원본 SHA 유지. F5/Network/Linux 규칙은 만들지 않음 |
+| HL-04 | 원본과 개선 프로필 분리 | PASS | 원본 `Active`는 리터럴 유지. 개선 프로필만 단어 경계 정규식 |
+| HL-07 | Inactive 오탐 | PASS | 원본은 `Inactive`에서 `Active`를 맞춤. 개선 프로필은 맞추지 않음. Highlight Off는 구간 0 |
+| UI-52 | Serial/RDP/하이라이트 화면 조작 | NOT TESTED | 창을 실행하거나 클릭하지 않음 |
+| UI-53 | SFTP 드래그, 한국어 IME/복사 붙여넣기 | NOT TESTED | 마우스와 키 입력을 하지 않음 |
+| UI-54 | MFA, agent, jump, proxy, 포워딩, 분할, 설치 관리자 | NOT TESTED | 요구사항은 유지 |
