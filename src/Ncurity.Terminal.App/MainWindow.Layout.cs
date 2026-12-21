@@ -45,9 +45,15 @@ public partial class MainWindow
         {
             foreach (var item in AllPanes()) item.SetDragShield(true);
         };
+        pane.TabDragMoved += (_, screen) => PreviewTabDrag(screen);
+        pane.TabDragCompleted += async (_, end) => await CompleteTabDragAsync(end);
         pane.TabDragEnded += (_, _) =>
         {
-            foreach (var item in AllPanes()) item.SetDragShield(false);
+            foreach (var item in AllPanes())
+            {
+                item.SetDragShield(false);
+                item.ClearDropHint();
+            }
         };
         if (_webEnv is not null)
             _ = pane.EnsureTerminalAsync(_webEnv, TerminalView_WebMessageReceived, TerminalView_KeyDown);
@@ -81,6 +87,22 @@ public partial class MainWindow
         created.ShowStart();
         created.FocusCommand();
         StatusText.Text = vertical ? "세로로 새 탭을 열었습니다." : "가로로 새 탭을 열었습니다.";
+    }
+
+    private void PreviewTabDrag(Point screen)
+    {
+        foreach (var pane in AllPanes())
+        {
+            if (pane.ContainsScreenPoint(screen)) pane.PreviewDrop(screen);
+            else pane.ClearDropHint();
+        }
+    }
+
+    private async Task CompleteTabDragAsync(TabDragEnd end)
+    {
+        var target = AllPanes().FirstOrDefault(pane => pane.ContainsScreenPoint(end.ScreenPoint));
+        if (target is null) return;
+        await DropTabAsync(target, new TabDropInfo { TabId = end.TabId, Zone = target.ZoneAtScreen(end.ScreenPoint) });
     }
 
     private async Task DropTabAsync(SessionPaneView target, TabDropInfo drop)

@@ -44,6 +44,8 @@ internal partial class SessionPaneView : UserControl
     public event EventHandler<bool>? SplitRequested;
     public event EventHandler? TabDragStarted;
     public event EventHandler? TabDragEnded;
+    public event EventHandler<Point>? TabDragMoved;
+    public event EventHandler<TabDragEnd>? TabDragCompleted;
 
     public void SetDragShield(bool visible) => DragShield.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
 
@@ -239,8 +241,6 @@ internal partial class SessionPaneView : UserControl
                 Child = row
             };
             border.MouseLeftButtonDown += Tab_MouseLeftButtonDown;
-            border.MouseMove += Tab_MouseMove;
-            border.MouseLeftButtonUp += Tab_MouseLeftButtonUp;
             TabStrip.Children.Add(border);
         }
     }
@@ -249,41 +249,58 @@ internal partial class SessionPaneView : UserControl
     {
         if (sender is not FrameworkElement { Tag: string id }) return;
         if (e.OriginalSource is DependencyObject source && FindButton(source) is not null) return;
-        _dragStart = e.GetPosition(null);
+        _dragStart = e.GetPosition(this);
         _dragTabId = id;
         _dragging = false;
         PaneFocused?.Invoke(this, EventArgs.Empty);
-        borderCapture(sender);
+        CaptureMouse();
+        e.Handled = true;
     }
 
-    private static void borderCapture(object sender)
+    protected override void OnMouseMove(MouseEventArgs e)
     {
-        if (sender is UIElement element) element.CaptureMouse();
+        base.OnMouseMove(e);
+        if (_dragTabId is null || e.LeftButton != MouseButtonState.Pressed) return;
+        var pos = e.GetPosition(this);
+        if (!_dragging)
+        {
+            if (Math.Abs(pos.X - _dragStart.X) < 8 && Math.Abs(pos.Y - _dragStart.Y) < 8) return;
+            _dragging = true;
+            TabDragStarted?.Invoke(this, EventArgs.Empty);
+        }
+        TabDragMoved?.Invoke(this, PointToScreen(pos));
     }
 
-    private void Tab_MouseMove(object sender, MouseEventArgs e)
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
     {
-        if (_dragTabId is null || e.LeftButton != MouseButtonState.Pressed || _dragging) return;
-        var pos = e.GetPosition(null);
-        if (Math.Abs(pos.X - _dragStart.X) < 8 && Math.Abs(pos.Y - _dragStart.Y) < 8) return;
-        _dragging = true;
+        base.OnMouseLeftButtonUp(e);
+        if (_dragTabId is null) return;
         var id = _dragTabId;
+        var dragged = _dragging;
         _dragTabId = null;
-        if (sender is UIElement element) element.ReleaseMouseCapture();
-        TabDragStarted?.Invoke(this, EventArgs.Empty);
-        DragDrop.DoDragDrop(this, new DataObject(DragFormat, id), DragDropEffects.Move);
-        TabDragEnded?.Invoke(this, EventArgs.Empty);
         _dragging = false;
-    }
-
-    private void Tab_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
-    {
-        if (sender is UIElement element) element.ReleaseMouseCapture();
-        var id = _dragTabId;
-        _dragTabId = null;
-        if (_dragging || id is null) return;
+        if (IsMouseCaptured) ReleaseMouseCapture();
+        if (dragged)
+        {
+            TabDragCompleted?.Invoke(this, new TabDragEnd { TabId = id, ScreenPoint = PointToScreen(e.GetPosition(this)) });
+            TabDragEnded?.Invoke(this, EventArgs.Empty);
+            return;
+        }
         TabActivated?.Invoke(this, id);
     }
+
+    public bool ContainsScreenPoint(Point screen)
+    {
+        if (!IsVisible || ActualWidth <= 0 || ActualHeight <= 0) return false;
+        var local = PointFromScreen(screen);
+        return local.X >= 0 && local.Y >= 0 && local.X <= ActualWidth && local.Y <= ActualHeight;
+    }
+
+    public string ZoneAtScreen(Point screen) => ZoneAt(PointFromScreen(screen));
+
+    public void PreviewDrop(Point screen) => ShowDropHint(ZoneAtScreen(screen));
+
+    public void ClearDropHint() => DropHint.Visibility = Visibility.Collapsed;
 
     private void Pane_PreviewMouseDown(object sender, MouseButtonEventArgs e) => PaneFocused?.Invoke(this, EventArgs.Empty);
 
@@ -415,4 +432,10 @@ public sealed class TabDropInfo
 {
     public required string TabId { get; init; }
     public required string Zone { get; init; }
+}
+
+public sealed class TabDragEnd
+{
+    public required string TabId { get; init; }
+    public required Point ScreenPoint { get; init; }
 }
