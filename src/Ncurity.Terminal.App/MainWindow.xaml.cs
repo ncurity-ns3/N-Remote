@@ -1,0 +1,326 @@
+using System.IO;
+using System.Text;
+using System.Text.Json;
+using System.Windows;
+using Microsoft.Web.WebView2.Core;
+using Ncurity.Terminal;
+using Ncurity.Terminal.Ssh;
+using Ncurity.Terminal.Storage;
+
+namespace Ncurity.Terminal.App;
+
+public partial class MainWindow : Window
+{
+    private SqliteTerminalStore? _store;
+    private SshShellConnection? _connection;
+    private CancellationTokenSource? _readCts;
+    private bool _terminalReady;
+    private readonly StringBuilder _outputLog = new();
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        ConnectButton.IsEnabled = true;
+        DisconnectButton.IsEnabled = false;
+    }
+
+    private async void Window_Loaded(object sender, RoutedEventArgs e)
+    {
+        Directory.CreateDirectory(AppPaths.EvidenceDirectory);
+        WriteEvidence("startup.txt", "auto-connect=false" + Environment.NewLine);
+
+        _store = new SqliteTerminalStore(AppPaths.DatabasePath);
+        EnsureLocalLabSession(_store);
+        ReloadSessions();
+        AssertNoPasswordColumn(_store);
+
+        StatusText.Text = "시작 시 자동 연결하지 않습니다. 세션을 선택한 뒤 연결하십시오.";
+        WriteEvidence("sessions.txt", string.Join(Environment.NewLine, SessionList.Items.Cast<SessionListItem>().Select(i => i.DisplayName)));
+
+        try
+        {
+            var userData = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "NCURITY Terminal",
+                "WebView2");
+            var env = await CoreWebView2Environment.CreateAsync(userDataFolder: userData);
+            await TerminalView.EnsureCoreWebView2Async(env);
+            TerminalView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = true;
+            TerminalView.CoreWebView2.Settings.AreDevToolsEnabled = false;
+            TerminalView.CoreWebView2.SetVirtualHostNameToFolderMapping(
+                "ncurity.terminal",
+                AppPaths.TerminalAssetDirectory,
+                CoreWebView2HostResourceAccessKind.Allow);
+            TerminalView.CoreWebView2.WebMessageReceived += TerminalView_WebMessageReceived;
+            TerminalView.CoreWebView2.Navigate("https://ncurity.terminal/terminal.html");
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "터미널 엔진을 시작하지 못했습니다: " + ex.Message;
+            WriteEvidence("webview-error.txt", ex.ToString());
+        }
+    }
+
+    private async void Window_Closed(object? sender, EventArgs e)
+    {
+        await DisconnectAsync();
+        _store?.Dispose();
+    }
+
+    private void ReloadSessions()
+    {
+        if (_store is null) return;
+        var items = _store.ListSessions().Select(s => new SessionListItem { Session = s }).ToList();
+        SessionList.ItemsSource = items;
+        if (items.Count > 0) SessionList.SelectedIndex = 0;
+    }
+
+    private static void EnsureLocalLabSession(SqliteTerminalStore store)
+    {
+        var key = AppPaths.LabPrivateKeyPath;
+        if (key is null) return;
+        if (store.ListSessions().Any(s => s.Id == "local-lab")) return;
+
+        var now = DateTimeOffset.UtcNow;
+        store.SaveSession(new SessionProfile
+        {
+            Id = "local-lab",
+            Name = "로컬 시험",
+            Folder = "시험",
+            Host = LocalTestPolicy.Host,
+            Port = LocalTestPolicy.Port,
+            Username = "ncuritytest",
+            AuthMethod = SessionAuthMethod.PublicKey,
+            PrivateKeyPath = key,
+            CreatedUtc = now,
+            UpdatedUtc = now
+        });
+    }
+
+    private static void AssertNoPasswordColumn(SqliteTerminalStore store)
+    {
+        var columns = store.SessionColumnNames();
+        if (columns.Any(c => c.Contains("password", StringComparison.OrdinalIgnoreCase) ||
+                             c.Contains("secret", StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new InvalidOperationException("SQLite sessions table must not store passwords.");
+        }
+    }
+
+    private async void ConnectButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_connection is not null) return;
+        if (SessionList.SelectedItem is not SessionListItem item)
+        {
+            StatusText.Text = "연결할 세션을 선택하십시오.";
+            return;
+        }
+
+        try
+        {
+            LocalTestPolicy.EnsureLocalTestServer(item.Session.Host, item.Session.Port);
+            ConnectButton.IsEnabled = false;
+            StatusText.Text = "연결 중...";
+
+            string? password = null;
+            if (item.Session.AuthMethod == SessionAuthMethod.Password)
+            {
+                password = PromptPassword();
+                if (password is null)
+                {
+                    StatusText.Text = "연결이 취소되었습니다.";
+                    ConnectButton.IsEnabled = true;
+                    return;
+                }
+            }
+
+            var trusted = _store!.GetKnownHostFingerprint(item.Session.Host, item.Session.Port);
+            _connection = await SshShellConnection.ConnectAsync(new SshConnectRequest
+            {
+                Session = item.Session,
+                Password = password,
+                TrustedFingerprintSha256 = trusted,
+                AcceptUnknownHostKey = trusted is null
+            });
+            password = null;
+
+            if (trusted is null)
+                _store.SaveKnownHost(item.Session.Host, item.Session.Port, _connection.ServerFingerprintSha256);
+
+            await _connection.OpenShellAsync();
+            TerminalPlaceholder.Visibility = Visibility.Collapsed;
+            DisconnectButton.IsEnabled = true;
+            StatusText.Text = $"연결됨  {item.Session.Username}@{item.Session.Host}:{item.Session.Port}  지문 {_connection.ServerFingerprintSha256}";
+            WriteEvidence("connected.txt", StatusText.Text);
+
+            _readCts = new CancellationTokenSource();
+            WriteEvidence("read-loop.txt", "started");
+            _ = ReadLoopAsync(_readCts.Token);
+            await FocusTerminalAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "연결 실패: " + ex.Message;
+            WriteEvidence("connect-error.txt", ex.ToString());
+            await DisconnectAsync();
+            ConnectButton.IsEnabled = true;
+        }
+    }
+
+    private async void DisconnectButton_Click(object sender, RoutedEventArgs e)
+    {
+        await DisconnectAsync();
+        StatusText.Text = "연결이 끊어졌습니다. 시작 시 자동 연결하지 않습니다.";
+        ConnectButton.IsEnabled = true;
+    }
+
+    private async Task DisconnectAsync()
+    {
+        _readCts?.Cancel();
+        _readCts = null;
+        if (_connection is not null)
+        {
+            await _connection.DisposeAsync();
+            _connection = null;
+        }
+        DisconnectButton.IsEnabled = false;
+        ConnectButton.IsEnabled = true;
+    }
+
+    private async Task ReadLoopAsync(CancellationToken cancellationToken)
+    {
+        var buffer = new byte[4096];
+        try
+        {
+            while (!cancellationToken.IsCancellationRequested && _connection is not null)
+            {
+                var (eof, read) = await _connection.ReadAsync(buffer, cancellationToken);
+                if (read > 0)
+                {
+                    var chunk = buffer.AsSpan(0, read).ToArray();
+                    var text = Encoding.UTF8.GetString(chunk);
+                    _outputLog.Append(text);
+                    WriteEvidence("terminal-output.txt", _outputLog.ToString());
+                    await WriteTerminalAsync(chunk);
+                }
+                if (eof) break;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            WriteEvidence("read-loop-error.txt", ex.ToString());
+            await Dispatcher.InvokeAsync(() => StatusText.Text = "셸 수신 오류: " + ex.Message);
+        }
+    }
+
+    private async void TerminalView_WebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(e.WebMessageAsJson);
+            var root = doc.RootElement;
+            var type = root.GetProperty("type").GetString();
+            switch (type)
+            {
+                case "ready":
+                    _terminalReady = true;
+                    WriteEvidence("terminal-ready.txt", "ready");
+                    break;
+                case "input":
+                    if (_connection is { IsShellOpen: true })
+                    {
+                        var data = root.GetProperty("data").GetString() ?? "";
+                        WriteEvidence("terminal-input.txt", data);
+                        await _connection.WriteAsync(data);
+                    }
+                    break;
+                case "resize":
+                    if (_connection is { IsShellOpen: true })
+                    {
+                        var cols = root.GetProperty("cols").GetInt32();
+                        var rows = root.GetProperty("rows").GetInt32();
+                        if (cols > 1 && rows > 0) _connection.SetTerminalSize(cols, rows);
+                    }
+                    break;
+                case "copy":
+                    var copy = root.GetProperty("data").GetString() ?? "";
+                    Clipboard.SetText(copy);
+                    WriteEvidence("clipboard-copy.txt", copy);
+                    break;
+                case "paste-request":
+                    if (Clipboard.ContainsText())
+                    {
+                        var paste = Clipboard.GetText();
+                        await PasteToTerminalAsync(paste);
+                    }
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            WriteEvidence("webmessage-error.txt", ex.ToString());
+        }
+    }
+
+    private async Task WriteTerminalAsync(byte[] chunk)
+    {
+        if (!_terminalReady || TerminalView.CoreWebView2 is null) return;
+        var b64 = Convert.ToBase64String(chunk);
+        await Dispatcher.InvokeAsync(async () =>
+        {
+            await TerminalView.CoreWebView2.ExecuteScriptAsync($"window.ncurityWrite({JsonSerializer.Serialize(b64)})");
+        }).Task.Unwrap();
+    }
+
+    private async Task FocusTerminalAsync()
+    {
+        if (TerminalView.CoreWebView2 is null) return;
+        await TerminalView.CoreWebView2.ExecuteScriptAsync("window.ncurityFocus()");
+        TerminalView.Focus();
+    }
+
+    private async Task PasteToTerminalAsync(string text)
+    {
+        if (TerminalView.CoreWebView2 is null) return;
+        await TerminalView.CoreWebView2.ExecuteScriptAsync($"window.ncurityPaste({JsonSerializer.Serialize(text)})");
+        WriteEvidence("clipboard-paste.txt", text);
+    }
+
+    private static string? PromptPassword()
+    {
+        var dialog = new Window
+        {
+            Title = "비밀번호",
+            Width = 360,
+            Height = 160,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = System.Windows.Media.Brushes.Black,
+            ResizeMode = ResizeMode.NoResize
+        };
+        var box = new System.Windows.Controls.PasswordBox { Margin = new Thickness(16) };
+        var ok = new System.Windows.Controls.Button { Content = "확인", Width = 80, Margin = new Thickness(16, 0, 16, 16), IsDefault = true };
+        string? result = null;
+        ok.Click += (_, _) => { result = box.Password; dialog.DialogResult = true; };
+        var panel = new System.Windows.Controls.DockPanel();
+        System.Windows.Controls.DockPanel.SetDock(ok, System.Windows.Controls.Dock.Bottom);
+        panel.Children.Add(ok);
+        panel.Children.Add(box);
+        dialog.Content = panel;
+        return dialog.ShowDialog() == true ? result : null;
+    }
+
+    private static void WriteEvidence(string fileName, string content)
+    {
+        try
+        {
+            Directory.CreateDirectory(AppPaths.EvidenceDirectory);
+            File.WriteAllText(Path.Combine(AppPaths.EvidenceDirectory, fileName), content);
+        }
+        catch
+        {
+        }
+    }
+}

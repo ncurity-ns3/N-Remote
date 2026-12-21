@@ -1,0 +1,51 @@
+<Window x:Class="Ncurity.Terminal.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        Title="NCURITY Terminal"
+        Height="760" Width="1180"
+        MinHeight="520" MinWidth="860"
+        WindowStartupLocation="CenterScreen"
+        Loaded="Window_Loaded"
+        Closed="Window_Closed">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Background="{StaticResource UiPanelBrush}" BorderBrush="{StaticResource UiBorderBrush}" BorderThickness="0,0,0,1" Padding="12,10">
+      <DockPanel>
+        <TextBlock Text="NCURITY Terminal" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource UiAccentBrush}" VerticalAlignment="Center" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+          <Button x:Name="ConnectButton" Content="연결" Click="ConnectButton_Click" AutomationProperties.Name="연결" />
+          <Button x:Name="DisconnectButton" Content="연결 끊기" Click="DisconnectButton_Click" AutomationProperties.Name="연결 끊기" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Bottom" Background="{StaticResource UiPanelBrush}" BorderBrush="{StaticResource UiBorderBrush}" BorderThickness="0,1,0,0" Padding="12,8">
+      <TextBlock x:Name="StatusText" AutomationProperties.Name="상태" Text="시작 시 자동 연결하지 않습니다." Foreground="{StaticResource UiMutedBrush}" />
+    </Border>
+
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="280" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+
+      <Border Grid.Column="0" Background="{StaticResource UiPanelBrush}" BorderBrush="{StaticResource UiBorderBrush}" BorderThickness="0,0,1,0" Padding="10">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Top" Text="세션" FontWeight="SemiBold" Margin="0,0,0,8" Foreground="{StaticResource UiAccentBoldBrush}" />
+          <TextBlock DockPanel.Dock="Bottom" Text="로컬 시험 서버 127.0.0.1:2222 만 연결합니다." TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{StaticResource UiMutedBrush}" />
+          <ListBox x:Name="SessionList" AutomationProperties.Name="세션 목록" DisplayMemberPath="DisplayName" />
+        </DockPanel>
+      </Border>
+
+      <Grid Grid.Column="1" Background="{StaticResource TerminalBackgroundBrush}">
+        <wv2:WebView2 x:Name="TerminalView" AutomationProperties.Name="SSH 터미널" />
+        <TextBlock x:Name="TerminalPlaceholder"
+                   Text="세션을 선택한 뒤 연결을 누르십시오."
+                   Foreground="{StaticResource TerminalTextBrush}"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
+                   IsHitTestVisible="False" />
+      </Grid>
+    </Grid>
+  </DockPanel>
+</Window>

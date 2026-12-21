@@ -114,6 +114,30 @@ public sealed class SshShellConnection : IAsyncDisposable
         await _shell.WriteLineAsync(line, cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task WriteAsync(string text, CancellationToken cancellationToken = default)
+    {
+        if (_shell is null) throw new InvalidOperationException("Shell is not open.");
+        await _shell.WriteAsync(text, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task WriteAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken = default)
+    {
+        if (_shell is null) throw new InvalidOperationException("Shell is not open.");
+        await _shell.WriteAsync(data, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<(bool Eof, int BytesRead)> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        if (_shell is null) throw new InvalidOperationException("Shell is not open.");
+        return await _shell.ReadAsync(buffer, null, cancellationToken).ConfigureAwait(false);
+    }
+
+    public void SetTerminalSize(int columns, int rows)
+    {
+        if (_shell is null) throw new InvalidOperationException("Shell is not open.");
+        _shell.SetTerminalSize(new TerminalSize(columns, rows));
+    }
+
     public async Task<string> ReadUntilAsync(string marker, TimeSpan timeout, CancellationToken cancellationToken = default)
     {
         if (_shell is null) throw new InvalidOperationException("Shell is not open.");

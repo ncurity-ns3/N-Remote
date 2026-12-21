@@ -1,8 +1,8 @@
 # NCURITY Terminal 진행 기록
 
-- 단계: Phase 1 Linux 범위. Windows UI는 아직 시작하지 않음
+- 단계: Phase 1. Linux 골격 이후 Windows WPF 셸과 로컬 SSH 터미널을 이 PC에서 실행
 - 일자: 2026-12-21
-- 작업 환경: Linux x64, .NET SDK 10.0.405
+- 작업 환경: Linux x64, .NET SDK 10.0.405. 이후 Windows 11 ARM64에서 같은 커밋을 검증
 - 대상 저장소: N-Remote
 - 원격 Push: 하지 않음
 - PR: 열지 않음
@@ -191,3 +191,53 @@ WPF, 터미널 엔진, RDP, Serial, DPAPI는 Windows 검증 전까지 후보로 
 1. Windows 10/11 x64 검증 환경
 2. 하이라이트 인덱스 대응을 확정할 추가 Xshell 화면. 현재 스크린샷 대조는 부분 확인
 3. 사용자 Push/배포 동의. 현재는 로컬 작업만 수행
+
+## 8. Windows PC 검증 (Ejes-Book4-Edge)
+
+- 일자: 2026-12-21
+- PC: EJES-BOOK4-EDGE, 사용자 `C:\Users\ejes3`
+- OS: Microsoft Windows 11 Home, 10.0.26300, ARM 64-bit
+- 체크아웃: `C:\Users\ejes3\N-Remote`
+- 커밋: `06bad553171d8d987bf52d069e87cfe42a9aefad`
+- Push / PR / 배포: 하지 않음
+- RDP 비밀번호: 사용하지 않음
+- 고객/운영 호스트 연결: 없음
+
+WPF UI는 아직 빌드되지 않았다. 동작하지 않는 화면은 만들지 않았다.
+
+| ID | 항목 | 결과 | 근거 |
+| --- | --- | --- | --- |
+| W-01 | Windows 확인과 OS 버전 | PASS | Windows 11 Home 10.0.26300 ARM64 |
+| W-02 | 지정 커밋 체크아웃 | PASS | HEAD `06bad553171d8d987bf52d069e87cfe42a9aefad` |
+| W-03 | 솔루션 빌드 | PASS | `dotnet build NcurityTerminal.sln -c Release` 경고 0, 오류 0 |
+| W-04 | WPF UI 존재와 시작 | BLOCKED | 이 커밋에 WPF 프로젝트/`*.xaml` 없음. 시작하지 못함 |
+| W-05 | 한국어 IME | NOT TESTED | 실제 터미널 UI 없음 |
+| W-06 | 한국어 복사/붙여넣기 | NOT TESTED | 실제 터미널 UI 없음 |
+| W-07 | DPAPI / Credential Manager | NOT TESTED | `src/`에 해당 코드 없음 |
+| W-08 | 로컬 SSH 셸 | PASS | CLI `shell-probe` `SHELL_PROBE_OK`. 서버 `127.0.0.1:2222` 만 사용 |
+
+상세: 프로젝트 저장소 `internal/windows/windows-verify-report.md`
+
+## 9. Windows WPF 셸 (Ejes-Book4-Edge)
+
+- 일자: 2026-12-21
+- 브랜치: `cursor/phase-1-wpf-e787` (로컬, Push 없음)
+- 산출: `src/Ncurity.Terminal.App` WPF + WebView2 + 로컬 xterm.js
+- 연결: `127.0.0.1:2222` 만 사용
+- 시작 시 자동 연결 없음
+- SQLite에 비밀번호 열 없음
+
+| ID | 항목 | 결과 | 근거 |
+| --- | --- | --- | --- |
+| WPF-01 | 솔루션 빌드 | PASS | `NcurityTerminal.sln` Release 경고 0, 오류 0 |
+| WPF-02 | 창 시작 | PASS | `NcurityTerminal.exe` 창 제목 `NCURITY Terminal` |
+| WPF-03 | 한국어 UI / 어두운 테마 | PASS | 세션, 연결, 연결 끊기. 터미널 배경 `000000`, 글자 `00ff00` |
+| WPF-04 | SQLite 세션 목록 | PASS | `로컬 시험 ncuritytest@127.0.0.1:2222` |
+| WPF-05 | 시작 시 자동 연결 없음 | PASS | 시작 직후 2222 소켓 0, `connected.txt` 없음 |
+| WPF-06 | SQLite 비밀번호 미저장 | PASS | sessions 열에 password/secret 없음 |
+| WPF-07 | 로컬 SSH 터미널 출력 | PASS | 연결 후 터미널에 `NCURITY_WPF_READY` 표시 |
+| WPF-08 | 한국어 IME | NOT TESTED | 터미널에 키 입력을 넣지 못함. `terminal-input.txt` 없음 |
+| WPF-09 | 한국어 복사/붙여넣기 | NOT TESTED | 클립보드 설정과 붙여넣기 키 주입이 실패 |
+| WPF-10 | DPAPI / Credential Manager | NOT TESTED | 이번 셸은 공개키 경로만 사용. DPAPI 코드 없음 |
+
+스크린샷: 프로젝트 저장소 `media/wpf-ssh-output.png`

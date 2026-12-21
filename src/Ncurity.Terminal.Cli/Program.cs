@@ -1,5 +1,4 @@
 using Ncurity.Terminal;
-using Ncurity.Terminal.Cli;
 using Ncurity.Terminal.Ssh;
 using Ncurity.Terminal.Storage;
 

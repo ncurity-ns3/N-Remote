@@ -1,6 +1,6 @@
-namespace Ncurity.Terminal.Cli;
+namespace Ncurity.Terminal;
 
-internal static class LocalTestPolicy
+public static class LocalTestPolicy
 {
     public const string Host = "127.0.0.1";
     public const int Port = 2222;
@@ -10,7 +10,7 @@ internal static class LocalTestPolicy
         if (!string.Equals(host, Host, StringComparison.Ordinal) || port != Port)
         {
             throw new InvalidOperationException(
-                $"Phase 1 Linux verification may connect only to the local test server {Host}:{Port}. Refused {host}:{port}.");
+                $"Phase 1 may connect only to the local test server {Host}:{Port}. Refused {host}:{port}.");
         }
     }
 }
