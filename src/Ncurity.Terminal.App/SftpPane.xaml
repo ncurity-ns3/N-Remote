@@ -70,7 +70,8 @@
                    PreviewMouseMove="LocalList_PreviewMouseMove"
                    DragOver="List_DragOver"
                    Drop="LocalList_Drop"
-                   MouseDoubleClick="LocalList_MouseDoubleClick" />
+                   MouseDoubleClick="LocalList_MouseDoubleClick"
+                   MouseLeftButtonUp="LocalList_MouseLeftButtonUp" />
         </DockPanel>
       </Border>
       <Border Grid.Column="2" Background="{DynamicResource UiPanelBrush}" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="12">
@@ -97,7 +98,8 @@
                    PreviewMouseMove="RemoteList_PreviewMouseMove"
                    DragOver="List_DragOver"
                    Drop="RemoteList_Drop"
-                   MouseDoubleClick="RemoteList_MouseDoubleClick" />
+                   MouseDoubleClick="RemoteList_MouseDoubleClick"
+                   MouseLeftButtonUp="RemoteList_MouseLeftButtonUp" />
         </DockPanel>
       </Border>
     </Grid>

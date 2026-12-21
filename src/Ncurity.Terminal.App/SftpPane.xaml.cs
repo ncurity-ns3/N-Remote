@@ -13,6 +13,7 @@ public partial class SftpPane : UserControl
     private string _remotePath = ".";
     private Point _dragStart;
     private FileItem? _dragItem;
+    private bool _dragMoved;
 
     public event EventHandler? BackToTerminalRequested;
     public bool ShowTerminalBackButton
@@ -136,7 +137,31 @@ public partial class SftpPane : UserControl
         await RefreshAsync();
     }
 
-    private async void LocalList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    private async void LocalList_MouseDoubleClick(object sender, MouseButtonEventArgs e) => await OpenLocalFolderAsync();
+
+    private async void RemoteList_MouseDoubleClick(object sender, MouseButtonEventArgs e) => await OpenRemoteFolderAsync();
+
+    private async void LocalList_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (_dragMoved)
+        {
+            _dragMoved = false;
+            return;
+        }
+        await OpenLocalFolderAsync();
+    }
+
+    private async void RemoteList_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (_dragMoved)
+        {
+            _dragMoved = false;
+            return;
+        }
+        await OpenRemoteFolderAsync();
+    }
+
+    private async Task OpenLocalFolderAsync()
     {
         if (LocalList.SelectedItem is FileItem { IsDirectory: true } item)
         {
@@ -145,7 +170,7 @@ public partial class SftpPane : UserControl
         }
     }
 
-    private async void RemoteList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    private async Task OpenRemoteFolderAsync()
     {
         if (RemoteList.SelectedItem is FileItem { IsDirectory: true } item)
         {
@@ -173,6 +198,7 @@ public partial class SftpPane : UserControl
         if (_dragItem is null || _dragItem.IsDirectory) return;
         var item = _dragItem;
         _dragItem = null;
+        _dragMoved = true;
         DragDrop.DoDragDrop(list, item, DragDropEffects.Move);
     }
 

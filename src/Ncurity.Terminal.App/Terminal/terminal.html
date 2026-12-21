@@ -97,12 +97,13 @@
       });
       term.options.theme = theme;
     };
-    window.ncurityWrite = function (b64) {
+    window.ncurityWrite = function (b64, token) {
+      if (token !== displayToken) return Promise.resolve(false);
       const bin = atob(b64);
       const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       return new Promise(function (resolve) {
-        term.write(bytes, function () { resolve(true); });
+        term.write(bytes, function () { resolve(token === displayToken); });
       });
     };
     window.ncurityBufferLines = function () {
@@ -134,7 +135,13 @@
       });
       return highlightDecorations.length;
     };
-    window.ncurityClear = function () { term.clear(); term.focus(); };
+    let displayToken = 0;
+    window.ncurityClear = function () {
+      displayToken += 1;
+      term.reset();
+      term.focus();
+      return displayToken;
+    };
     window.ncurityFocus = function () { term.focus(); };
     window.ncuritySelectAll = function () { term.selectAll(); };
     window.ncurityGetSelection = function () { return term.getSelection(); };

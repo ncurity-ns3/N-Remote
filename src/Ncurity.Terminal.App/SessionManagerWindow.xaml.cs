@@ -101,6 +101,26 @@ public partial class SessionManagerWindow : Window
         return dialog.ShowDialog() == true ? result : null;
     }
 
+    private void Delete_Click(object sender, RoutedEventArgs e)
+    {
+        if (SessionList.SelectedItem is not ManagerSessionItem item)
+        {
+            MessageBox.Show(this, "삭제할 세션을 선택하십시오.", "세션 관리자");
+            return;
+        }
+
+        var answer = MessageBox.Show(
+            this,
+            item.Session.Name + " 세션을 삭제할까요?",
+            "세션 삭제",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+        if (answer != MessageBoxResult.Yes) return;
+        _store.DeleteSession(item.Session.Id);
+        SessionsChanged = true;
+        Reload();
+    }
+
     private void Edit_Click(object sender, RoutedEventArgs e)
     {
         if (SessionList.SelectedItem is not ManagerSessionItem item)

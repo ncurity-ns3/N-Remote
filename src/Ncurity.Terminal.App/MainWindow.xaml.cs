@@ -701,7 +701,14 @@ public partial class MainWindow : Window
                 Session = session,
                 TrustedFingerprintSha256 = trusted,
                 AcceptUnknownHostKey = trusted is null,
-                AskKeyboardInteractive = challenge => Dispatcher.InvokeAsync(() => KeyboardInteractiveWindow.Ask(this, challenge)).Task,
+                AskKeyboardInteractive = challenge =>
+                {
+                    if (challenge.Fields.Count == 0 &&
+                        string.IsNullOrWhiteSpace(challenge.Instruction) &&
+                        string.IsNullOrWhiteSpace(challenge.Name))
+                        return Task.FromResult<IReadOnlyList<string>?>(Array.Empty<string>());
+                    return Dispatcher.InvokeAsync(() => KeyboardInteractiveWindow.Ask(this, challenge)).Task;
+                },
                 AskPassword = () => Dispatcher.InvokeAsync(PromptPassword).Task
             });
 
@@ -1217,12 +1224,15 @@ public partial class MainWindow : Window
 
     private async Task WriteTerminalAsync(ILiveTerminalSession live, byte[] chunk)
     {
-        var view = ViewFor(live);
+        var pane = AllPanes().FirstOrDefault(p => string.Equals(p.DisplayedSessionId, live.Id, StringComparison.Ordinal) && ReferenceEquals(p.ActiveSession, live));
+        var view = pane?.TerminalView;
         if (view?.CoreWebView2 is null || !IsViewReady(view)) return;
         var b64 = Convert.ToBase64String(chunk);
         await Dispatcher.InvokeAsync(async () =>
         {
-            await view.CoreWebView2.ExecuteScriptAsync($"window.ncurityWrite({JsonSerializer.Serialize(b64)})");
+            if (pane is null || !string.Equals(pane.DisplayedSessionId, live.Id, StringComparison.Ordinal)) return;
+            if (view.CoreWebView2 is null) return;
+            await view.CoreWebView2.ExecuteScriptAsync($"window.ncurityWrite({JsonSerializer.Serialize(b64)}, {pane.DisplayToken})");
         }).Task.Unwrap();
     }
 

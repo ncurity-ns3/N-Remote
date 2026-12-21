@@ -14,6 +14,7 @@
       <Button Content="폴더 이름" Click="RenameFolder_Click" AutomationProperties.Name="관리자 폴더 이름" />
       <Button Content="세션 이동" Click="MoveSession_Click" AutomationProperties.Name="관리자 세션 이동" />
       <Button Content="편집" Click="Edit_Click" AutomationProperties.Name="관리자 세션 편집" />
+      <Button Content="삭제" Click="Delete_Click" AutomationProperties.Name="관리자 세션 삭제" />
       <Button Content="연결" Style="{DynamicResource PrimaryButton}" Click="Connect_Click" AutomationProperties.Name="관리자 연결" />
       <Button Content="닫기" Click="Close_Click" Margin="0" AutomationProperties.Name="관리자 닫기" />
     </StackPanel>

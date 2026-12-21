@@ -31,6 +31,8 @@ internal partial class SessionPaneView : UserControl
     public PaneTab? ActiveTab => _tabs.FirstOrDefault(t => t.IsActive);
     public ILiveTerminalSession? ActiveSession => ActiveTab?.Session;
     public string CommandText => CommandBox.Text;
+    public string? DisplayedSessionId { get; set; }
+    public int DisplayToken { get; set; }
 
     public event EventHandler? PaneFocused;
     public event EventHandler? AddTabRequested;
@@ -38,6 +40,12 @@ internal partial class SessionPaneView : UserControl
     public event EventHandler<string>? TabCloseRequested;
     public event EventHandler? CommandRequested;
     public event EventHandler<TabDropInfo>? TabDropped;
+    public event EventHandler? CloseAllRequested;
+    public event EventHandler<bool>? SplitRequested;
+    public event EventHandler? TabDragStarted;
+    public event EventHandler? TabDragEnded;
+
+    public void SetDragShield(bool visible) => DragShield.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
 
     public PaneTab AddStartTab()
     {
@@ -245,7 +253,12 @@ internal partial class SessionPaneView : UserControl
         _dragTabId = id;
         _dragging = false;
         PaneFocused?.Invoke(this, EventArgs.Empty);
-        TabActivated?.Invoke(this, id);
+        borderCapture(sender);
+    }
+
+    private static void borderCapture(object sender)
+    {
+        if (sender is UIElement element) element.CaptureMouse();
     }
 
     private void Tab_MouseMove(object sender, MouseEventArgs e)
@@ -256,13 +269,20 @@ internal partial class SessionPaneView : UserControl
         _dragging = true;
         var id = _dragTabId;
         _dragTabId = null;
+        if (sender is UIElement element) element.ReleaseMouseCapture();
+        TabDragStarted?.Invoke(this, EventArgs.Empty);
         DragDrop.DoDragDrop(this, new DataObject(DragFormat, id), DragDropEffects.Move);
+        TabDragEnded?.Invoke(this, EventArgs.Empty);
         _dragging = false;
     }
 
     private void Tab_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
+        if (sender is UIElement element) element.ReleaseMouseCapture();
+        var id = _dragTabId;
         _dragTabId = null;
+        if (_dragging || id is null) return;
+        TabActivated?.Invoke(this, id);
     }
 
     private void Pane_PreviewMouseDown(object sender, MouseButtonEventArgs e) => PaneFocused?.Invoke(this, EventArgs.Empty);
@@ -271,6 +291,27 @@ internal partial class SessionPaneView : UserControl
     {
         PaneFocused?.Invoke(this, EventArgs.Empty);
         AddTabRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void CloseAll_Click(object sender, RoutedEventArgs e)
+    {
+        PaneFocused?.Invoke(this, EventArgs.Empty);
+        CloseAllRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void SplitMenu_Click(object sender, RoutedEventArgs e)
+    {
+        PaneFocused?.Invoke(this, EventArgs.Empty);
+        if (sender is not Button button) return;
+        var menu = new ContextMenu();
+        var vertical = new MenuItem { Header = "세로 분할" };
+        var horizontal = new MenuItem { Header = "가로 분할" };
+        vertical.Click += (_, _) => SplitRequested?.Invoke(this, true);
+        horizontal.Click += (_, _) => SplitRequested?.Invoke(this, false);
+        menu.Items.Add(vertical);
+        menu.Items.Add(horizontal);
+        menu.PlacementTarget = button;
+        menu.IsOpen = true;
     }
 
     private void RunCommand_Click(object sender, RoutedEventArgs e)

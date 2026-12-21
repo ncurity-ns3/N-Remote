@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         Title="NCURITY Terminal"
+        Icon="Assets/ncurity.ico"
         Height="760" Width="1180"
         MinHeight="520" MinWidth="860"
         ResizeMode="CanResize"
@@ -206,6 +207,7 @@
                 <MenuItem Header="세션 이동" Click="MoveSession_Click" AutomationProperties.Name="세션 이동" />
                 <Separator />
                 <MenuItem x:Name="SessionDisconnectMenuItem" Header="연결 끊기" Click="SessionDisconnect_Click" AutomationProperties.Name="세션 연결 끊기" />
+                <MenuItem Header="세션 삭제" Click="SessionDelete_Click" AutomationProperties.Name="세션 삭제" />
               </ContextMenu>
             </TreeView.ContextMenu>
             <TreeView.ItemTemplate>

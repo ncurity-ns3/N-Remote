@@ -11,13 +11,28 @@
   <DockPanel Background="{DynamicResource TerminalBackgroundBrush}">
     <Border x:Name="TabBar" DockPanel.Dock="Top" Background="{DynamicResource TabBarBackgroundBrush}" BorderBrush="{DynamicResource CommandFieldBorderBrush}" BorderThickness="0,0,0,1" Padding="8,6">
       <DockPanel>
-        <Button DockPanel.Dock="Right"
-                Style="{StaticResource TabAddButton}"
-                Click="AddTab_Click"
-                ToolTip="새 탭"
-                AutomationProperties.Name="새 탭">
-          <Path Data="{StaticResource IconPlus}" Style="{StaticResource TabBarStrokeIcon}" />
-        </Button>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <Button Style="{StaticResource TabAddButton}"
+                  Click="AddTab_Click"
+                  ToolTip="새 탭"
+                  AutomationProperties.Name="새 탭">
+            <Path Data="{StaticResource IconPlus}" Style="{StaticResource TabBarStrokeIcon}" />
+          </Button>
+          <Button Style="{StaticResource TabAddButton}"
+                  Click="SplitMenu_Click"
+                  ToolTip="분할"
+                  AutomationProperties.Name="분할 메뉴"
+                  Margin="4,0,0,0">
+            <Path Data="M7,6 L12,12 L7,18" Style="{StaticResource TabBarStrokeIcon}" />
+          </Button>
+          <Button Style="{StaticResource TabAddButton}"
+                  Click="CloseAll_Click"
+                  ToolTip="모든 탭 닫기"
+                  AutomationProperties.Name="모든 탭 닫기"
+                  Margin="4,0,0,0">
+            <Path Data="{StaticResource IconClose}" Style="{StaticResource TabBarStrokeIcon}" />
+          </Button>
+        </StackPanel>
         <StackPanel x:Name="TabStrip" Orientation="Horizontal" />
       </DockPanel>
     </Border>
@@ -49,8 +64,22 @@
                        KeyDown="CommandBox_KeyDown" />
             </DockPanel>
           </Border>
+          <StackPanel Margin="0,14,0,0">
+            <TextBlock Text="예시" FontSize="12" Foreground="{DynamicResource TerminalMutedBrush}" Margin="0,0,0,6" />
+            <TextBlock Text="ssh user@host" FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="{DynamicResource TerminalTextBrush}" Margin="0,0,0,3" />
+            <TextBlock Text="ssh user@host -p 2222" FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="{DynamicResource TerminalTextBrush}" Margin="0,0,0,3" />
+            <TextBlock Text="sftp user@host" FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="{DynamicResource TerminalTextBrush}" Margin="0,0,0,3" />
+            <TextBlock Text="serial COM3 115200" FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="{DynamicResource TerminalTextBrush}" Margin="0,0,0,3" />
+            <TextBlock Text="rdp host" FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="{DynamicResource TerminalTextBrush}" />
+          </StackPanel>
         </StackPanel>
       </Border>
+      <Border x:Name="DragShield"
+              Visibility="Collapsed"
+              Background="#01000000"
+              AllowDrop="True"
+              DragOver="Pane_DragOver"
+              Drop="Pane_Drop" />
       <Border x:Name="DropHint"
               Visibility="Collapsed"
               IsHitTestVisible="False"

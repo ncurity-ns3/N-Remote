@@ -8,6 +8,7 @@
     <AssemblyName>NcurityTerminal</AssemblyName>
     <ApplicationTitle>NCURITY Terminal</ApplicationTitle>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\ncurity.ico</ApplicationIcon>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
@@ -25,5 +26,6 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="Terminal\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <Resource Include="Assets\ncurity.ico" />
   </ItemGroup>
 </Project>

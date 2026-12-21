@@ -22,6 +22,14 @@ public sealed class SqliteTerminalStore : IDisposable
 
     public void Dispose() => _connection.Dispose();
 
+    public void DeleteSession(string id)
+    {
+        using var cmd = _connection.CreateCommand();
+        cmd.CommandText = "DELETE FROM sessions WHERE id = $id;";
+        cmd.Parameters.AddWithValue("$id", id);
+        cmd.ExecuteNonQuery();
+    }
+
     public void SaveSession(SessionProfile session)
     {
         using var cmd = _connection.CreateCommand();

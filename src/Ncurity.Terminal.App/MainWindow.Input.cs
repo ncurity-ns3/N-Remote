@@ -246,9 +246,12 @@ public partial class MainWindow
         }
 
         pane.ShowTerminal();
+        pane.DisplayedSessionId = live.Id;
         var view = pane.TerminalView;
         if (view.CoreWebView2 is null) return;
-        await view.CoreWebView2.ExecuteScriptAsync("window.ncurityClear()");
+        var tokenJson = await view.CoreWebView2.ExecuteScriptAsync("window.ncurityClear()");
+        if (int.TryParse(tokenJson.Trim('"'), out var token)) pane.DisplayToken = token;
+        if (!string.Equals(pane.DisplayedSessionId, live.Id, StringComparison.Ordinal)) return;
         if (live.Output.Length > 0)
             await WriteTerminalAsync(live, System.Text.Encoding.UTF8.GetBytes(live.Output.ToString()));
         await ApplyHighlightsAsync(live);
@@ -307,6 +310,32 @@ public partial class MainWindow
         }
         await DisconnectLiveAsync(live);
         StatusText.Text = live.Title + " 세션 연결을 끊었습니다.";
+    }
+
+    private async void SessionDelete_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedSession is null || _store is null)
+        {
+            StatusText.Text = "삭제할 세션을 선택하십시오.";
+            return;
+        }
+
+        var session = _selectedSession;
+        var answer = MessageBox.Show(
+            this,
+            session.Name + " 세션을 삭제할까요?",
+            "세션 삭제",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+        if (answer != MessageBoxResult.Yes) return;
+
+        foreach (var live in _liveSessions.Where(s => s.Profile.Id == session.Id).ToList())
+            await DisconnectLiveAsync(live);
+
+        _store.DeleteSession(session.Id);
+        _selectedSession = null;
+        ReloadSessions();
+        StatusText.Text = session.Name + " 세션을 삭제했습니다.";
     }
 
     private ILiveTerminalSession? FindLiveForSelectedSession()

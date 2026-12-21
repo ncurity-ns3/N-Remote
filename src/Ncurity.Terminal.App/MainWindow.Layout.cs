@@ -35,6 +35,20 @@ public partial class MainWindow
             await RunStartCommandAsync();
         };
         pane.TabDropped += async (_, drop) => await DropTabAsync(pane, drop);
+        pane.CloseAllRequested += async (_, _) => await CloseAllTabsAsync();
+        pane.SplitRequested += async (_, vertical) =>
+        {
+            _focusedPane = pane;
+            await SplitFocusedAsync(vertical);
+        };
+        pane.TabDragStarted += (_, _) =>
+        {
+            foreach (var item in AllPanes()) item.SetDragShield(true);
+        };
+        pane.TabDragEnded += (_, _) =>
+        {
+            foreach (var item in AllPanes()) item.SetDragShield(false);
+        };
         if (_webEnv is not null)
             _ = pane.EnsureTerminalAsync(_webEnv, TerminalView_WebMessageReceived, TerminalView_KeyDown);
         return pane;
@@ -138,6 +152,40 @@ public partial class MainWindow
         _activeSession = tab?.Session;
         await ShowPaneAsync(pane);
         RefreshLiveSessionUi();
+    }
+
+    private async Task CloseAllTabsAsync()
+    {
+        if (_liveSessions.Count > 0)
+        {
+            var answer = MessageBox.Show(
+                this,
+                "모든 탭을 닫을까요? 연결된 세션이 종료됩니다.",
+                "모든 탭 닫기",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+            if (answer != MessageBoxResult.Yes) return;
+        }
+
+        foreach (var live in _liveSessions.ToList())
+            await DisconnectLiveAsync(live);
+
+        foreach (var pane in AllPanes().ToList())
+        {
+            foreach (var tab in pane.Tabs.ToList())
+                pane.TakeTab(tab.Id);
+        }
+
+        var keep = AllPanes().FirstOrDefault();
+        _layoutRoot = keep is null ? null : new LeafNode { View = keep };
+        _focusedPane = keep;
+        if (keep is not null && keep.Tabs.Count == 0) keep.AddStartTab();
+        if (keep is null) EnsureLayout();
+        RenderLayout();
+        _activeSession = null;
+        FocusedPane()?.ShowStart();
+        RefreshLiveSessionUi();
+        StatusText.Text = "모든 탭을 닫았습니다.";
     }
 
     private async Task ClosePaneTabAsync(SessionPaneView pane, string tabId)
