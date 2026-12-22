@@ -75,10 +75,15 @@ public sealed class SftpSession : IAsyncDisposable
 
     public static string Parent(string path)
     {
-        var trimmed = path.TrimEnd('/');
-        var idx = trimmed.LastIndexOf('/');
+        if (string.IsNullOrWhiteSpace(path) || path is "." or "/") return "/";
+        var separator = path.Contains('\\') && !path.Contains('/') ? '\\' : '/';
+        var trimmed = path.TrimEnd('/', '\\');
+        if (trimmed.Length == 0) return separator.ToString();
+        var idx = trimmed.LastIndexOf(separator);
         if (idx < 0) return path;
-        if (idx == 0) return "/";
+        if (idx == 0) return separator.ToString();
+        if (separator == '\\' && idx == 2 && trimmed.Length >= 2 && trimmed[1] == ':')
+            return trimmed[..2] + "\\";
         return trimmed[..idx];
     }
 }

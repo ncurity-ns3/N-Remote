@@ -57,10 +57,15 @@ public partial class SftpPane : UserControl
         if (!RemotePathBox.IsKeyboardFocused) RemotePathBox.Text = _remotePath;
         LocalList.ItemsSource = ListLocal(_localPath);
         var remote = new List<FileItem>();
-        var remoteParent = SftpSession.Parent(_remotePath);
-        if (!string.Equals(remoteParent, _remotePath.TrimEnd('/'), StringComparison.Ordinal) && _remotePath is not "/" and not "")
+        if (!string.IsNullOrWhiteSpace(_remotePath))
         {
-            remote.Add(new FileItem { Name = "..", Path = remoteParent, IsDirectory = true, IsRemote = true });
+            remote.Add(new FileItem
+            {
+                Name = "..",
+                Path = SftpSession.Parent(_remotePath),
+                IsDirectory = true,
+                IsRemote = true
+            });
         }
         remote.AddRange((await _sftp.ListAsync(_remotePath)).Select(e => new FileItem
         {
