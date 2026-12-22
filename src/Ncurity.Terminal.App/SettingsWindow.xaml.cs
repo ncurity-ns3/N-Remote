@@ -61,7 +61,7 @@ public partial class SettingsWindow : Window
         foreach (var action in ShortcutMap.Actions)
         {
             if (action.Id != _capturingAction &&
-                string.Equals(ShortcutMap.ChordFor(action.Id), chord, StringComparison.OrdinalIgnoreCase))
+                string.Equals(ShortcutMap.Normalize(ShortcutMap.ChordFor(action.Id)), ShortcutMap.Normalize(chord), StringComparison.OrdinalIgnoreCase))
             {
                 MessageBox.Show(this, "같은 단축키를 다른 동작에 쓸 수 없습니다.", "단축키");
                 return;

@@ -33,7 +33,7 @@ internal static class ShortcutMap
         if (chord is null) return null;
         foreach (var action in Actions)
         {
-            if (string.Equals(ChordFor(action.Id), chord, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(Normalize(ChordFor(action.Id)), chord, StringComparison.OrdinalIgnoreCase))
                 return action.Id;
         }
         return null;
@@ -42,7 +42,7 @@ internal static class ShortcutMap
     public static void Save(string actionId, string chord)
     {
         var saved = Load();
-        saved[actionId] = chord;
+        saved[actionId] = Normalize(chord);
         Directory.CreateDirectory(Path.GetDirectoryName(StorePath)!);
         File.WriteAllText(StorePath, JsonSerializer.Serialize(saved));
     }
@@ -53,8 +53,23 @@ internal static class ShortcutMap
     }
 
     public static string Display(string chord) =>
-        chord.Replace("OemOpenBrackets", "[", StringComparison.Ordinal)
+        Normalize(chord)
+            .Replace("OemOpenBrackets", "[", StringComparison.Ordinal)
             .Replace("OemCloseBrackets", "]", StringComparison.Ordinal);
+
+    public static string Normalize(string chord)
+    {
+        var parts = chord.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Length == 0) return chord;
+        var key = parts[^1];
+        var mods = new HashSet<string>(parts[..^1], StringComparer.OrdinalIgnoreCase);
+        var ordered = new List<string>();
+        if (mods.Contains("Ctrl")) ordered.Add("Ctrl");
+        if (mods.Contains("Alt")) ordered.Add("Alt");
+        if (mods.Contains("Shift")) ordered.Add("Shift");
+        ordered.Add(key);
+        return string.Join("+", ordered);
+    }
 
     public static string? Format(KeyEventArgs e)
     {
@@ -62,9 +77,16 @@ internal static class ShortcutMap
         if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift or Key.LeftAlt or Key.RightAlt or Key.System)
             return null;
         var parts = new List<string>();
-        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) parts.Add("Ctrl");
-        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) parts.Add("Shift");
-        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Alt)) parts.Add("Alt");
+        var ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control)
+            || Keyboard.IsKeyDown(Key.LeftCtrl) || Keyboard.IsKeyDown(Key.RightCtrl);
+        var alt = Keyboard.Modifiers.HasFlag(ModifierKeys.Alt)
+            || e.Key == Key.System
+            || Keyboard.IsKeyDown(Key.LeftAlt) || Keyboard.IsKeyDown(Key.RightAlt);
+        var shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)
+            || Keyboard.IsKeyDown(Key.LeftShift) || Keyboard.IsKeyDown(Key.RightShift);
+        if (ctrl) parts.Add("Ctrl");
+        if (alt) parts.Add("Alt");
+        if (shift) parts.Add("Shift");
         parts.Add(key.ToString());
         return string.Join("+", parts);
     }
