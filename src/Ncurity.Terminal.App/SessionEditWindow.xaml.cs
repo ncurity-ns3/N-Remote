@@ -30,7 +30,7 @@ public partial class SessionEditWindow : Window
             KeyPathBox.Text = "";
             SelectAuth(SessionAuthMethod.KeyboardInteractiveThenPassword);
             SelectProtocol(SessionProtocol.Ssh);
-            SelectBaud(115200);
+            SelectBaud(SerialPortCatalog.DefaultBaudRate);
         }
         else
         {
@@ -198,7 +198,7 @@ public partial class SessionEditWindow : Window
     {
         if (BaudBox.SelectedItem is ComboBoxItem item && int.TryParse(item.Tag as string, out var baud))
             return baud;
-        return 115200;
+        return SerialPortCatalog.DefaultBaudRate;
     }
 
     private void BrowseKey_Click(object sender, RoutedEventArgs e)

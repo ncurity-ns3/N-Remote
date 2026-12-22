@@ -77,7 +77,8 @@ public sealed class SftpSession : IAsyncDisposable
     {
         var trimmed = path.TrimEnd('/');
         var idx = trimmed.LastIndexOf('/');
-        if (idx <= 0) return ".";
+        if (idx < 0) return path;
+        if (idx == 0) return "/";
         return trimmed[..idx];
     }
 }

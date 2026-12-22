@@ -21,11 +21,12 @@ internal sealed class QuickConnectWindow : Window
         Title = protocol switch
         {
             SessionProtocol.Sftp => "SFTP 빠른 연결",
+            SessionProtocol.Ssh => "SSH 빠른 연결",
             SessionProtocol.Serial => "Serial 빠른 연결",
             _ => "RDP 빠른 연결"
         };
         Width = 420;
-        Height = protocol == SessionProtocol.Sftp ? 320 : 280;
+        Height = protocol is SessionProtocol.Sftp or SessionProtocol.Ssh ? 320 : 280;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ResizeMode = ResizeMode.NoResize;
         Background = (System.Windows.Media.Brush)Application.Current.FindResource("UiPanelBrush");
@@ -51,12 +52,12 @@ internal sealed class QuickConnectWindow : Window
         _baudBox = new ComboBox { Margin = new Thickness(0, 0, 0, 8) };
         foreach (var baud in SerialPortCatalog.SupportedBaudRates)
             _baudBox.Items.Add(baud.ToString());
-        _baudBox.SelectedItem = "115200";
+        _baudBox.SelectedItem = SerialPortCatalog.DefaultBaudRate.ToString();
         if (protocol == SessionProtocol.Serial) panel.Children.Add(_baudBox);
         else panel.Children.Add(_portBox);
 
         _userBox = Field("");
-        if (protocol == SessionProtocol.Sftp)
+        if (protocol is SessionProtocol.Sftp or SessionProtocol.Ssh)
         {
             panel.Children.Add(Label("사용자"));
             panel.Children.Add(_userBox);
@@ -100,7 +101,7 @@ internal sealed class QuickConnectWindow : Window
                 _error.Text = "Serial 연결은 COM 포트가 필요합니다. 예: COM3";
                 return;
             }
-            if (!int.TryParse(_baudBox.SelectedItem as string, out var baud)) baud = 115200;
+            if (!int.TryParse(_baudBox.SelectedItem as string, out var baud)) baud = SerialPortCatalog.DefaultBaudRate;
             Session = new SessionProfile
             {
                 Id = "adhoc-serial-" + com + "-" + baud,
@@ -125,7 +126,7 @@ internal sealed class QuickConnectWindow : Window
             return;
         }
 
-        if (_protocol == SessionProtocol.Sftp)
+        if (_protocol is SessionProtocol.Sftp or SessionProtocol.Ssh)
         {
             var user = _userBox.Text.Trim();
             if (user.Length == 0)
@@ -133,16 +134,17 @@ internal sealed class QuickConnectWindow : Window
                 _error.Text = "사용자를 입력하십시오.";
                 return;
             }
+            var sftp = _protocol == SessionProtocol.Sftp;
             Session = new SessionProfile
             {
-                Id = "adhoc-sftp-" + user + "@" + target + ":" + port,
-                Name = "SFTP " + user + "@" + target,
+                Id = (sftp ? "adhoc-sftp-" : "adhoc-ssh-") + user + "@" + target + ":" + port,
+                Name = (sftp ? "SFTP " : "") + user + "@" + target,
                 Folder = "시작",
                 Host = target,
                 Port = port,
                 Username = user,
                 AuthMethod = SessionAuthMethod.KeyboardInteractiveThenPassword,
-                Protocol = SessionProtocol.Sftp,
+                Protocol = sftp ? SessionProtocol.Sftp : SessionProtocol.Ssh,
                 CreatedUtc = now,
                 UpdatedUtc = now
             };

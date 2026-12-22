@@ -51,7 +51,7 @@ public sealed class SqliteTerminalStore : IDisposable
         cmd.Parameters.AddWithValue("$key", (object?)session.PrivateKeyPath ?? DBNull.Value);
         cmd.Parameters.AddWithValue("$protocol", session.Protocol.ToString());
         cmd.Parameters.AddWithValue("$serial", session.SerialPort ?? "");
-        cmd.Parameters.AddWithValue("$baud", session.BaudRate <= 0 ? 115200 : session.BaudRate);
+        cmd.Parameters.AddWithValue("$baud", session.BaudRate <= 0 ? 19200 : session.BaudRate);
         cmd.Parameters.AddWithValue("$created", session.CreatedUtc.UtcDateTime.ToString("O"));
         cmd.Parameters.AddWithValue("$updated", session.UpdatedUtc.UtcDateTime.ToString("O"));
         cmd.ExecuteNonQuery();
@@ -86,7 +86,7 @@ public sealed class SqliteTerminalStore : IDisposable
                     ? protocol
                     : SessionProtocol.Ssh,
                 SerialPort = reader.FieldCount > 11 && !reader.IsDBNull(11) ? reader.GetString(11) : "",
-                BaudRate = reader.FieldCount > 12 && !reader.IsDBNull(12) ? reader.GetInt32(12) : 115200
+                BaudRate = reader.FieldCount > 12 && !reader.IsDBNull(12) ? reader.GetInt32(12) : 19200
             });
         }
         return list;

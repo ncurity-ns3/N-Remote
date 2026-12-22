@@ -69,7 +69,7 @@
             <TextBlock Text="ssh user@host" FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="{DynamicResource TerminalTextBrush}" Margin="0,0,0,3" />
             <TextBlock Text="ssh user@host -p 2222" FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="{DynamicResource TerminalTextBrush}" Margin="0,0,0,3" />
             <TextBlock Text="sftp user@host" FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="{DynamicResource TerminalTextBrush}" Margin="0,0,0,3" />
-            <TextBlock Text="serial COM3 115200" FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="{DynamicResource TerminalTextBrush}" Margin="0,0,0,3" />
+            <TextBlock Text="serial COM3 19200" FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="{DynamicResource TerminalTextBrush}" Margin="0,0,0,3" />
             <TextBlock Text="rdp host" FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="{DynamicResource TerminalTextBrush}" Margin="0,0,0,3" />
             <TextBlock Text="rdp host:3389" FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="{DynamicResource TerminalTextBrush}" Margin="0,0,0,3" />
             <TextBlock Text="rdp host -p 3389" FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="{DynamicResource TerminalTextBrush}" />

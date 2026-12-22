@@ -31,7 +31,7 @@ public sealed class SessionProfile
     public string? PrivateKeyPath { get; init; }
     public SessionProtocol Protocol { get; init; } = SessionProtocol.Ssh;
     public string SerialPort { get; init; } = "";
-    public int BaudRate { get; init; } = 115200;
+    public int BaudRate { get; init; } = 19200;
     public DateTimeOffset CreatedUtc { get; init; }
     public DateTimeOffset UpdatedUtc { get; init; }
 }

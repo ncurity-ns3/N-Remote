@@ -6,7 +6,7 @@ internal sealed class StartCommand
     public string Username { get; init; } = "";
     public required string Host { get; init; }
     public int Port { get; init; } = 22;
-    public int BaudRate { get; init; } = 115200;
+    public int BaudRate { get; init; } = 19200;
 }
 
 internal static class StartCommandParser
@@ -101,7 +101,7 @@ internal static class StartCommandParser
         error = "";
         if (parts.Length < 2)
         {
-            error = "serial COM3 또는 serial COM3 115200 형식으로 입력하십시오.";
+            error = "serial COM3 또는 serial COM3 19200 형식으로 입력하십시오.";
             return false;
         }
 
@@ -112,7 +112,7 @@ internal static class StartCommandParser
             return false;
         }
 
-        var baud = 115200;
+        var baud = 19200;
         if (parts.Length >= 3)
         {
             if (!int.TryParse(parts[2], out baud) || !SerialPortCatalog.SupportedBaudRates.Contains(baud))

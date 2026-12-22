@@ -56,13 +56,20 @@ public partial class SftpPane : UserControl
         if (!LocalPathBox.IsKeyboardFocused) LocalPathBox.Text = _localPath;
         if (!RemotePathBox.IsKeyboardFocused) RemotePathBox.Text = _remotePath;
         LocalList.ItemsSource = ListLocal(_localPath);
-        RemoteList.ItemsSource = (await _sftp.ListAsync(_remotePath)).Select(e => new FileItem
+        var remote = new List<FileItem>();
+        var remoteParent = SftpSession.Parent(_remotePath);
+        if (!string.Equals(remoteParent, _remotePath.TrimEnd('/'), StringComparison.Ordinal) && _remotePath is not "/" and not "")
+        {
+            remote.Add(new FileItem { Name = "..", Path = remoteParent, IsDirectory = true, IsRemote = true });
+        }
+        remote.AddRange((await _sftp.ListAsync(_remotePath)).Select(e => new FileItem
         {
             Name = e.IsDirectory ? e.Name + "/" : e.Name,
             Path = e.Path,
             IsDirectory = e.IsDirectory,
             IsRemote = true
-        }).ToList();
+        }));
+        RemoteList.ItemsSource = remote;
         StatusText.Text = "원격 경로 " + _remotePath + "  경로를 직접 입력한 뒤 Enter를 누르면 이동합니다.";
     }
 
@@ -120,6 +127,9 @@ public partial class SftpPane : UserControl
     private static List<FileItem> ListLocal(string path)
     {
         var items = new List<FileItem>();
+        var parent = Directory.GetParent(path);
+        if (parent is not null)
+            items.Add(new FileItem { Name = "..", Path = parent.FullName, IsDirectory = true, IsRemote = false });
         foreach (var dir in Directory.GetDirectories(path))
             items.Add(new FileItem { Name = Path.GetFileName(dir) + "/", Path = dir, IsDirectory = true, IsRemote = false });
         foreach (var file in Directory.GetFiles(path))

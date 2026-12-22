@@ -77,8 +77,8 @@
           <Label Content="속도" />
           <ComboBox x:Name="BaudBox" AutomationProperties.Name="시리얼 속도" Margin="0,0,0,8">
             <ComboBoxItem Content="9600" Tag="9600" />
-            <ComboBoxItem Content="19200" Tag="19200" />
-            <ComboBoxItem Content="115200" Tag="115200" IsSelected="True" />
+            <ComboBoxItem Content="19200" Tag="19200" IsSelected="True" />
+            <ComboBoxItem Content="115200" Tag="115200" />
           </ComboBox>
           <TextBlock x:Name="SerialHint" Text="연결된 COM 포트와 장치 이름을 보여 줍니다. USB를 뽑아도 앱은 종료되지 않습니다."
                      TextWrapping="Wrap" Foreground="{DynamicResource UiMutedBrush}" Margin="0,0,0,8" />

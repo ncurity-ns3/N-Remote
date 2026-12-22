@@ -1081,6 +1081,9 @@ public partial class MainWindow : Window
         StatusText.Text = "RDP 세션을 선택하거나 세션 속성에서 RDP를 저장한 뒤 연결하십시오.";
     }
 
+    private async void SshQuickConnect_Click(object sender, RoutedEventArgs e) =>
+        await OpenQuickConnectAsync(SessionProtocol.Ssh);
+
     private async void SftpQuickConnect_Click(object sender, RoutedEventArgs e) =>
         await OpenQuickConnectAsync(SessionProtocol.Sftp);
 

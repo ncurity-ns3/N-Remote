@@ -11,6 +11,7 @@ internal sealed class SerialPortInfo
 
 internal static class SerialPortCatalog
 {
+    public const int DefaultBaudRate = 19200;
     public static readonly int[] SupportedBaudRates = [9600, 19200, 115200];
 
     public static IReadOnlyList<SerialPortInfo> List()
