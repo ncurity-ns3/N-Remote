@@ -15,6 +15,12 @@ internal partial class SessionPaneView : UserControl
     private Point _dragStart;
     private string? _dragTabId;
     private bool _dragging;
+    private Task? _terminalInit;
+    private Brush _tabBarBackground = Brushes.Transparent;
+    private Brush _tabInactiveBackground = Brushes.Transparent;
+    private Brush _tabActiveBackground = Brushes.Transparent;
+    private Brush _tabText = Brushes.Black;
+    private Brush _tabBorder = Brushes.Gray;
 
     public SessionPaneView()
     {
@@ -186,14 +192,69 @@ internal partial class SessionPaneView : UserControl
         Background = background;
         StartSurface.Background = background;
         Terminal.DefaultBackgroundColor = drawing;
+        ApplyTabChrome(palette);
         ApplyStartText(StartSurface, palette);
-        CommandLabel.Foreground = new SolidColorBrush(Color.FromRgb(0x33, 0x41, 0x55));
+        var fieldText = ThemeManager.IsChromeLight()
+            ? Color.FromRgb(0x1B, 0x28, 0x30)
+            : Color.FromRgb(0xE8, 0xEE, 0xF4);
+        var fieldMuted = ThemeManager.IsChromeLight()
+            ? Color.FromRgb(0x33, 0x41, 0x55)
+            : Color.FromRgb(0xC5, 0xD0, 0xDC);
+        CommandLabel.Foreground = new SolidColorBrush(fieldMuted);
         CommandLabel.FontFamily = new FontFamily(palette.FontFamily);
         CommandBox.FontFamily = new FontFamily(palette.FontFamily);
         CommandBox.FontSize = palette.FontSize;
-        CommandBox.Foreground = new SolidColorBrush(Color.FromRgb(0x1B, 0x28, 0x30));
-        CommandBox.CaretBrush = new SolidColorBrush(Color.FromRgb(0x1B, 0x28, 0x30));
+        CommandBox.Foreground = new SolidColorBrush(fieldText);
+        CommandBox.CaretBrush = new SolidColorBrush(fieldText);
         EnsureRunCommandLabel();
+    }
+
+    private void ApplyTabChrome(TerminalPalette palette)
+    {
+        var bg = palette.BackgroundColor;
+        var fg = palette.ForegroundColor;
+        var dark = (bg.R * 299 + bg.G * 587 + bg.B * 114) < 140000;
+        _tabBarBackground = Freeze(Mix(bg, dark ? Colors.White : Colors.Black, dark ? 0.10 : 0.06));
+        _tabInactiveBackground = Freeze(Mix(bg, dark ? Colors.White : Colors.Black, dark ? 0.18 : 0.12));
+        _tabActiveBackground = Freeze(bg);
+        _tabText = Freeze(fg);
+        _tabBorder = Freeze(Mix(fg, bg, 0.45));
+        TabBar.Background = _tabBarBackground;
+        TabBar.BorderBrush = _tabBorder;
+        ApplyTabBarButtons(TabBar);
+        RefreshTabs();
+    }
+
+    private void ApplyTabBarButtons(DependencyObject root)
+    {
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is Button button)
+            {
+                button.Background = _tabInactiveBackground;
+                button.Foreground = _tabText;
+                button.BorderBrush = _tabBorder;
+            }
+            ApplyTabBarButtons(child);
+        }
+    }
+
+    private static SolidColorBrush Freeze(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
+
+    private static Color Mix(Color from, Color to, double amount)
+    {
+        amount = Math.Clamp(amount, 0, 1);
+        return Color.FromRgb(
+            (byte)(from.R + (to.R - from.R) * amount),
+            (byte)(from.G + (to.G - from.G) * amount),
+            (byte)(from.B + (to.B - from.B) * amount));
     }
 
     private void EnsureRunCommandLabel()
@@ -234,9 +295,13 @@ internal partial class SessionPaneView : UserControl
         }
     }
 
-    public async Task EnsureTerminalAsync(CoreWebView2Environment env, EventHandler<CoreWebView2WebMessageReceivedEventArgs> onMessage, KeyEventHandler onKey)
+    public Task EnsureTerminalAsync(CoreWebView2Environment env, EventHandler<CoreWebView2WebMessageReceivedEventArgs> onMessage, KeyEventHandler onKey)
     {
-        if (Terminal.CoreWebView2 is not null) return;
+        return _terminalInit ??= InitTerminalAsync(env, onMessage, onKey);
+    }
+
+    private async Task InitTerminalAsync(CoreWebView2Environment env, EventHandler<CoreWebView2WebMessageReceivedEventArgs> onMessage, KeyEventHandler onKey)
+    {
         await Terminal.EnsureCoreWebView2Async(env);
         if (Terminal.CoreWebView2 is null) return;
         Terminal.CoreWebView2.Settings.AreDefaultContextMenusEnabled = true;
@@ -274,14 +339,17 @@ internal partial class SessionPaneView : UserControl
                 Style = (Style)FindResource("TabCloseButton"),
                 Visibility = tab.IsActive ? Visibility.Visible : Visibility.Collapsed,
                 ToolTip = "탭 닫기",
+                Foreground = _tabText,
                 Content = new System.Windows.Shapes.Path
                 {
                     Data = (Geometry)FindResource("IconClose"),
                     Style = (Style)FindResource("StrokeIcon"),
-                    Width = 10,
-                    Height = 10
+                    Width = 12,
+                    Height = 12,
+                    StrokeThickness = 2
                 }
             };
+            System.Windows.Automation.AutomationProperties.SetName(close, "탭 닫기");
             close.Click += (_, e) =>
             {
                 e.Handled = true;
@@ -292,7 +360,7 @@ internal partial class SessionPaneView : UserControl
             {
                 Text = tab.Title,
                 VerticalAlignment = VerticalAlignment.Center,
-                Foreground = (Brush)FindResource("TabBarTextBrush"),
+                Foreground = _tabText,
                 FontWeight = tab.IsActive ? FontWeights.SemiBold : FontWeights.Normal,
                 Margin = new Thickness(0, 0, 8, 0)
             };
@@ -305,14 +373,19 @@ internal partial class SessionPaneView : UserControl
             var border = new Border
             {
                 Tag = tab.Id,
-                Background = (Brush)FindResource(tab.IsActive ? "TabGrayActiveBrush" : "TabGrayBrush"),
-                BorderBrush = (Brush)FindResource(tab.IsActive ? "TabBarTextBrush" : "TabGrayBrush"),
+                Background = tab.IsActive ? _tabActiveBackground : _tabInactiveBackground,
+                BorderBrush = tab.IsActive ? _tabText : _tabBorder,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8),
                 Margin = new Thickness(0, 0, 8, 0),
                 Padding = new Thickness(10, 5, 8, 5),
                 Cursor = Cursors.Hand,
                 Child = row
+            };
+            border.MouseEnter += (_, _) => close.Visibility = Visibility.Visible;
+            border.MouseLeave += (_, _) =>
+            {
+                if (!tab.IsActive) close.Visibility = Visibility.Collapsed;
             };
             border.MouseLeftButtonDown += Tab_MouseLeftButtonDown;
             border.MouseRightButtonUp += Tab_MouseRightButtonUp;

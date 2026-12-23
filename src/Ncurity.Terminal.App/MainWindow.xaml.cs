@@ -35,7 +35,6 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        ConnectButton.IsEnabled = true;
         DisconnectButton.IsEnabled = false;
         SyncThemeMenuChecks();
         ApplyTerminalChrome();
@@ -74,7 +73,7 @@ public partial class MainWindow : Window
         {
             ReloadSessions(manager.SessionToConnect.Id);
             _selectedSession = manager.SessionToConnect;
-            ConnectButton_Click(this, new RoutedEventArgs());
+            _ = ConnectSelectedSessionAsync();
         }
     }
 
@@ -342,7 +341,7 @@ public partial class MainWindow : Window
 
     private void SessionTree_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
-        if (_selectedSession is not null) ConnectButton_Click(sender, e);
+        if (_selectedSession is not null) _ = ConnectSelectedSessionAsync();
     }
 
     private void EditSession(SessionProfile? existing)
@@ -669,7 +668,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void ConnectButton_Click(object sender, RoutedEventArgs e)
+    private async Task ConnectSelectedSessionAsync()
     {
         if (_selectedSession is null)
         {
@@ -680,7 +679,7 @@ public partial class MainWindow : Window
         await ConnectSessionAsync(_selectedSession, openSftp: false);
     }
 
-    private async Task ConnectSessionAsync(SessionProfile session, bool openSftp, bool forceNew = false)
+    private async Task ConnectSessionAsync(SessionProfile session, bool openSftp, bool forceNew = false, string? rdpPassword = null)
     {
         var existing = _liveSessions.FirstOrDefault(s => s.Profile.Id == session.Id);
         if (existing is not null && !forceNew)
@@ -692,7 +691,6 @@ public partial class MainWindow : Window
 
         try
         {
-            ConnectButton.IsEnabled = false;
             StatusText.Text = "연결 중...";
 
             if (session.Protocol == SessionProtocol.Rdp)
@@ -702,7 +700,7 @@ public partial class MainWindow : Window
                     StatusText.Text = "SFTP는 SSH 연결 후에 열 수 있습니다.";
                     return;
                 }
-                var pane = new RdpPane(session.Host, session.Port, session.Username);
+                var pane = new RdpPane(session.Host, session.Port, session.Username, rdpPassword);
                 var rdpLive = new LiveRdpSession
                 {
                     Id = Guid.NewGuid().ToString("N"),
@@ -806,10 +804,6 @@ public partial class MainWindow : Window
             StatusText.Text = "연결 실패: " + ex.Message;
             WriteEvidence("connect-error.txt", ex.ToString());
         }
-        finally
-        {
-            ConnectButton.IsEnabled = true;
-        }
     }
 
     private async void DisconnectButton_Click(object sender, RoutedEventArgs e)
@@ -854,8 +848,6 @@ public partial class MainWindow : Window
             await CloseSftpPaneAsync(id);
         RefreshLiveSessionUi();
     }
-
-    private async void SftpButton_Click(object sender, RoutedEventArgs e) => await OpenSftpForActiveAsync();
 
     private async Task OpenSftpForActiveAsync()
     {
@@ -948,7 +940,11 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             WriteEvidence("read-loop-error.txt", ex.ToString());
-            await Dispatcher.InvokeAsync(() => StatusText.Text = "셸 수신 오류: " + ex.Message);
+            await Dispatcher.InvokeAsync(() =>
+            {
+                StatusText.Text = "셸 수신 오류: " + ex.Message;
+                RefreshBroadcastBar();
+            });
         }
     }
 
@@ -963,7 +959,6 @@ public partial class MainWindow : Window
             pane.Select(live.Id);
         }
         DisconnectButton.IsEnabled = true;
-        SftpButton.IsEnabled = live.SupportsSftp;
         SftpMenuItem.IsEnabled = true;
         if (pane is not null) await ShowSessionInPaneAsync(live, pane);
         foreach (var other in AllPanes())
@@ -994,9 +989,7 @@ public partial class MainWindow : Window
     private void RefreshLiveSessionUi()
     {
         DisconnectButton.IsEnabled = _activeSession is not null;
-        SftpButton.IsEnabled = _activeSession?.SupportsSftp == true;
         SftpMenuItem.IsEnabled = true;
-        ConnectButton.IsEnabled = true;
         ReloadSessions(_selectedSession?.Id ?? _activeSession?.Profile.Id);
     }
 
@@ -1095,15 +1088,8 @@ public partial class MainWindow : Window
     private async void SerialMenu_Click(object sender, RoutedEventArgs e) =>
         await OpenQuickConnectAsync(SessionProtocol.Serial);
 
-    private async void RdpMenu_Click(object sender, RoutedEventArgs e)
-    {
-        if (_selectedSession?.Protocol == SessionProtocol.Rdp)
-        {
-            await ConnectSessionAsync(_selectedSession, openSftp: false);
-            return;
-        }
-        StatusText.Text = "RDP 세션을 선택하거나 세션 속성에서 RDP를 저장한 뒤 연결하십시오.";
-    }
+    private async void RdpMenu_Click(object sender, RoutedEventArgs e) =>
+        await OpenQuickConnectAsync(SessionProtocol.Rdp);
 
     private async void SshQuickConnect_Click(object sender, RoutedEventArgs e) =>
         await OpenQuickConnectAsync(SessionProtocol.Ssh);
@@ -1118,7 +1104,7 @@ public partial class MainWindow : Window
     {
         var dialog = new QuickConnectWindow(protocol) { Owner = this };
         if (dialog.ShowDialog() != true || dialog.Session is null) return;
-        await ConnectSessionAsync(dialog.Session, openSftp: protocol == SessionProtocol.Sftp);
+        await ConnectSessionAsync(dialog.Session, openSftp: protocol == SessionProtocol.Sftp, forceNew: true, rdpPassword: dialog.Password);
     }
 
     private void BroadcastMenu_Click(object sender, RoutedEventArgs e)
@@ -1132,7 +1118,7 @@ public partial class MainWindow : Window
         _broadcastOn = true;
         BroadcastBar.Visibility = Visibility.Visible;
         RefreshBroadcastBar();
-        StatusText.Text = "모든 세션으로 보내기가 켜졌습니다. 보내기 전에 대상을 확인하십시오.";
+        StatusText.Text = "모든 세션으로 보내기가 켜졌습니다. 한 SSH 터미널에 입력하면 대상 세션에도 전달됩니다.";
         WriteEvidence("broadcast-on.txt", string.Join(Environment.NewLine, BroadcastTargets().Select(t => t.Profile.Name)));
     }
 
@@ -1142,7 +1128,6 @@ public partial class MainWindow : Window
     {
         _broadcastOn = false;
         BroadcastBar.Visibility = Visibility.Collapsed;
-        BroadcastCommandBox.Text = "";
         StatusText.Text = "모든 세션으로 보내기를 껐습니다.";
     }
 
@@ -1161,56 +1146,16 @@ public partial class MainWindow : Window
     private static string FolderName(SessionProfile session) =>
         string.IsNullOrWhiteSpace(session.Folder) ? "기본" : session.Folder;
 
-    private async void BroadcastCommand_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    private async Task ForwardBroadcastAsync(ILiveTerminalSession source, string data)
     {
-        if (e.Key != System.Windows.Input.Key.Enter) return;
-        e.Handled = true;
-        await SendBroadcastAsync();
-    }
-
-    private async void BroadcastSend_Click(object sender, RoutedEventArgs e) => await SendBroadcastAsync();
-
-    private async Task SendBroadcastAsync()
-    {
-        if (!_broadcastOn)
-        {
-            StatusText.Text = "모든 세션으로 보내기가 꺼져 있습니다.";
+        if (!_broadcastOn || source.Profile.Protocol != SessionProtocol.Ssh || string.IsNullOrEmpty(data))
             return;
-        }
 
-        var command = BroadcastCommandBox.Text;
-        if (string.IsNullOrWhiteSpace(command))
+        foreach (var target in BroadcastTargets())
         {
-            StatusText.Text = "보낼 명령을 입력하십시오.";
-            return;
+            if (ReferenceEquals(target, source) || !target.IsOpen) continue;
+            await target.WriteAsync(data);
         }
-
-        var targets = BroadcastTargets();
-        if (targets.Count == 0)
-        {
-            StatusText.Text = "보낼 연결된 SSH 세션이 없습니다.";
-            return;
-        }
-
-        var names = string.Join(Environment.NewLine, targets.Select(t => "- " + t.Profile.Name + "  " + t.Profile.Username + "@" + t.Profile.Host + ":" + t.Profile.Port + "  폴더 " + FolderName(t.Profile)));
-        var confirm = MessageBox.Show(
-            this,
-            "아래 연결된 SSH 세션에 같은 명령을 보냅니다." + Environment.NewLine + Environment.NewLine + names + Environment.NewLine + Environment.NewLine + "명령: " + command,
-            "모든 세션으로 보내기 대상 확인",
-            MessageBoxButton.OKCancel,
-            MessageBoxImage.Question);
-        if (confirm != MessageBoxResult.OK)
-        {
-            StatusText.Text = "모든 세션으로 보내기를 취소했습니다.";
-            return;
-        }
-
-        foreach (var target in targets)
-            await target.WriteAsync(command + "\n");
-
-        WriteEvidence("broadcast-send.txt", command + Environment.NewLine + names);
-        StatusText.Text = "모든 세션으로 보냈습니다. 대상 " + targets.Count + "개";
-        BroadcastCommandBox.Text = "";
     }
 
     private async void TerminalView_WebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
@@ -1239,6 +1184,7 @@ public partial class MainWindow : Window
                         var data = root.GetProperty("data").GetString() ?? "";
                         AppendEvidence("terminal-input.txt", data);
                         await target.WriteAsync(data);
+                        await ForwardBroadcastAsync(target, data);
                     }
                     break;
                 case "ime":

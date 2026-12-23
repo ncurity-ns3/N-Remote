@@ -25,6 +25,7 @@ public partial class RdpPane : System.Windows.Controls.UserControl
     private readonly string _host;
     private readonly int _port;
     private readonly string _username;
+    private readonly string _password;
     private readonly DispatcherTimer _timeout = new() { Interval = TimeSpan.FromSeconds(45) };
     private RdpAxHost? _ax;
     private RdpEventSink? _sink;
@@ -36,12 +37,13 @@ public partial class RdpPane : System.Windows.Controls.UserControl
     public event Action<bool, string>? StartCompleted;
     public bool IsConnected { get; private set; }
 
-    public RdpPane(string host, int port, string username)
+    public RdpPane(string host, int port, string username, string? password = null)
     {
         InitializeComponent();
         _host = host;
         _port = port;
         _username = username;
+        _password = password ?? "";
         Host.Child = _panel;
         Loaded += (_, _) => Dispatcher.BeginInvoke(Start, DispatcherPriority.ApplicationIdle);
         SizeChanged += (_, _) => FitRemoteDisplay();
@@ -90,6 +92,10 @@ public partial class RdpPane : System.Windows.Controls.UserControl
             if (!string.IsNullOrWhiteSpace(_username))
             {
                 try { ocx.UserName = _username; } catch { }
+            }
+            if (!string.IsNullOrEmpty(_password))
+            {
+                try { ocx.AdvancedSettings2.ClearTextPassword = _password; } catch { }
             }
             TrySetPort(ocx, _port);
             TrySetDesktopSize(ocx);

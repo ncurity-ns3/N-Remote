@@ -62,7 +62,7 @@
                 <TextBlock x:Name="CommandLabel"
                            DockPanel.Dock="Left"
                            Text="명령"
-                           Foreground="#334155"
+                           Foreground="{DynamicResource UiMutedBrush}"
                            VerticalAlignment="Center"
                            Margin="2,0,10,0"
                            FontSize="12" />

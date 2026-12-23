@@ -10,23 +10,25 @@ internal sealed class QuickConnectWindow : Window
     private readonly TextBox _hostBox;
     private readonly TextBox _portBox;
     private readonly TextBox _userBox;
+    private readonly PasswordBox _passwordBox;
     private readonly ComboBox _baudBox;
     private readonly TextBlock _error;
 
     public SessionProfile? Session { get; private set; }
+    public string Password { get; private set; } = "";
 
     public QuickConnectWindow(SessionProtocol protocol)
     {
         _protocol = protocol;
         Title = protocol switch
         {
-            SessionProtocol.Sftp => "SFTP 빠른 연결",
-            SessionProtocol.Ssh => "SSH 빠른 연결",
-            SessionProtocol.Serial => "Serial 빠른 연결",
-            _ => "RDP 빠른 연결"
+            SessionProtocol.Sftp => "SFTP 새 연결",
+            SessionProtocol.Ssh => "SSH 새 연결",
+            SessionProtocol.Serial => "Serial 새 연결",
+            _ => "RDP 새 연결"
         };
-        Width = 420;
-        Height = protocol is SessionProtocol.Sftp or SessionProtocol.Ssh ? 320 : 280;
+        Width = 380;
+        Height = protocol == SessionProtocol.Rdp ? 400 : 300;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ResizeMode = ResizeMode.NoResize;
         Background = (System.Windows.Media.Brush)Application.Current.FindResource("UiPanelBrush");
@@ -35,32 +37,46 @@ internal sealed class QuickConnectWindow : Window
         var panel = new StackPanel { Margin = new Thickness(16) };
         panel.Children.Add(new TextBlock
         {
-            Text = protocol == SessionProtocol.Serial
-                ? "COM 포트나 IP를 입력한 뒤 연결합니다. 시작 시 자동 연결하지 않습니다."
-                : "IP 또는 호스트를 입력한 뒤 연결합니다. 시작 시 자동 연결하지 않습니다.",
+            Text = "새 연결을 시작합니다. 시작 시 자동 연결하지 않습니다.",
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 12),
             Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("UiTextBrush")
         });
 
-        panel.Children.Add(Label(protocol == SessionProtocol.Serial ? "COM 포트 또는 IP" : "IP 또는 호스트"));
         _hostBox = Field(protocol == SessionProtocol.Serial ? "COM3" : "");
-        panel.Children.Add(_hostBox);
-
-        panel.Children.Add(Label(protocol == SessionProtocol.Serial ? "속도" : "포트"));
         _portBox = Field(protocol == SessionProtocol.Rdp ? "3389" : "22");
+        _userBox = Field("");
+        _passwordBox = new PasswordBox { Margin = new Thickness(0, 0, 0, 8) };
         _baudBox = new ComboBox { Margin = new Thickness(0, 0, 0, 8) };
         foreach (var baud in SerialPortCatalog.SupportedBaudRates)
             _baudBox.Items.Add(baud.ToString());
         _baudBox.SelectedItem = SerialPortCatalog.DefaultBaudRate.ToString();
-        if (protocol == SessionProtocol.Serial) panel.Children.Add(_baudBox);
-        else panel.Children.Add(_portBox);
+        System.Windows.Automation.AutomationProperties.SetName(_hostBox, protocol == SessionProtocol.Serial ? "COM 포트 번호" : "IP");
+        System.Windows.Automation.AutomationProperties.SetName(_portBox, "포트");
+        System.Windows.Automation.AutomationProperties.SetName(_userBox, "ID");
+        System.Windows.Automation.AutomationProperties.SetName(_passwordBox, "비밀번호");
+        System.Windows.Automation.AutomationProperties.SetName(_baudBox, "Baudrate");
 
-        _userBox = Field("");
-        if (protocol is SessionProtocol.Sftp or SessionProtocol.Ssh)
+        if (protocol == SessionProtocol.Serial)
         {
-            panel.Children.Add(Label("사용자"));
-            panel.Children.Add(_userBox);
+            panel.Children.Add(Label("COM 포트 번호"));
+            panel.Children.Add(_hostBox);
+            panel.Children.Add(Label("Baudrate"));
+            panel.Children.Add(_baudBox);
+        }
+        else
+        {
+            panel.Children.Add(Label("IP"));
+            panel.Children.Add(_hostBox);
+            panel.Children.Add(Label("Port"));
+            panel.Children.Add(_portBox);
+            if (protocol == SessionProtocol.Rdp)
+            {
+                panel.Children.Add(Label("ID"));
+                panel.Children.Add(_userBox);
+                panel.Children.Add(Label("비밀번호"));
+                panel.Children.Add(_passwordBox);
+            }
         }
 
         _error = new TextBlock
@@ -73,6 +89,7 @@ internal sealed class QuickConnectWindow : Window
 
         var connect = new Button { Content = "연결", Width = 80, Margin = new Thickness(0, 0, 8, 0), IsDefault = true };
         var cancel = new Button { Content = "취소", Width = 80, IsCancel = true };
+        System.Windows.Automation.AutomationProperties.SetName(connect, "연결");
         connect.Click += (_, _) => Accept();
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         buttons.Children.Add(connect);
@@ -87,24 +104,23 @@ internal sealed class QuickConnectWindow : Window
         var target = _hostBox.Text.Trim();
         if (target.Length == 0)
         {
-            _error.Text = _protocol == SessionProtocol.Serial ? "COM 포트나 IP를 입력하십시오." : "IP 또는 호스트를 입력하십시오.";
+            _error.Text = _protocol == SessionProtocol.Serial ? "COM 포트 번호를 입력하십시오." : "IP를 입력하십시오.";
             return;
         }
 
         var now = DateTimeOffset.UtcNow;
         if (_protocol == SessionProtocol.Serial)
         {
-            var com = target.ToUpperInvariant();
-            var isCom = com.StartsWith("COM", StringComparison.Ordinal) && com.Length >= 4 && com[3..].All(char.IsDigit);
-            if (!isCom)
+            var com = NormalizeCom(target);
+            if (com is null)
             {
-                _error.Text = "Serial 연결은 COM 포트가 필요합니다. 예: COM3";
+                _error.Text = "COM 포트 번호를 입력하십시오. 예: 3 또는 COM3";
                 return;
             }
             if (!int.TryParse(_baudBox.SelectedItem as string, out var baud)) baud = SerialPortCatalog.DefaultBaudRate;
             Session = new SessionProfile
             {
-                Id = "adhoc-serial-" + com + "-" + baud,
+                Id = "adhoc-serial-" + Guid.NewGuid().ToString("N"),
                 Name = com + " " + baud,
                 Folder = "시작",
                 Host = com,
@@ -128,16 +144,11 @@ internal sealed class QuickConnectWindow : Window
 
         if (_protocol is SessionProtocol.Sftp or SessionProtocol.Ssh)
         {
-            var user = _userBox.Text.Trim();
-            if (user.Length == 0)
-            {
-                _error.Text = "사용자를 입력하십시오.";
-                return;
-            }
+            var user = Environment.UserName;
             var sftp = _protocol == SessionProtocol.Sftp;
             Session = new SessionProfile
             {
-                Id = (sftp ? "adhoc-sftp-" : "adhoc-ssh-") + user + "@" + target + ":" + port,
+                Id = "adhoc-" + (sftp ? "sftp-" : "ssh-") + Guid.NewGuid().ToString("N"),
                 Name = (sftp ? "SFTP " : "") + user + "@" + target,
                 Folder = "시작",
                 Host = target,
@@ -152,19 +163,37 @@ internal sealed class QuickConnectWindow : Window
             return;
         }
 
+        var rdpUser = _userBox.Text.Trim();
+        if (rdpUser.Length == 0)
+        {
+            _error.Text = "ID를 입력하십시오.";
+            return;
+        }
+
+        Password = _passwordBox.Password;
         Session = new SessionProfile
         {
-            Id = "adhoc-rdp-" + target + ":" + port,
+            Id = "adhoc-rdp-" + Guid.NewGuid().ToString("N"),
             Name = "RDP " + target,
             Folder = "시작",
             Host = target,
             Port = port,
-            Username = "",
+            Username = rdpUser,
             Protocol = SessionProtocol.Rdp,
             CreatedUtc = now,
             UpdatedUtc = now
         };
         DialogResult = true;
+    }
+
+    private static string? NormalizeCom(string value)
+    {
+        var text = value.Trim().ToUpperInvariant();
+        if (text.StartsWith("COM", StringComparison.Ordinal) && text.Length >= 4 && text[3..].All(char.IsDigit))
+            return text;
+        if (text.All(char.IsDigit) && text.Length > 0)
+            return "COM" + text;
+        return null;
     }
 
     private static TextBlock Label(string text) => new()
