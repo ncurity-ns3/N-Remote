@@ -56,6 +56,7 @@ public partial class MainWindow : Window
         SyncThemeMenuChecks();
         ApplyTerminalChrome();
         _ = ApplyTerminalThemeAsync();
+        StatusText.Text = "설정을 반영했습니다.";
     }
 
     private void AddSessionToolbar_Click(object sender, RoutedEventArgs e) => OpenSessionManager(startNewSession: true);
@@ -115,9 +116,9 @@ public partial class MainWindow : Window
         _ = ApplyTerminalThemeAsync();
         StatusText.Text = mode switch
         {
-            ChromeThemeMode.Light => "앱을 밝게로 바꿨습니다. 셸도 같은 밝은 패널로 맞춥니다.",
-            ChromeThemeMode.Dark => "앱을 어둡게로 바꿨습니다. 셸도 같은 어두운 패널로 맞춥니다.",
-            _ => "앱이 Windows 시스템 설정을 따릅니다. 셸도 같은 화면 테마로 맞춥니다."
+            ChromeThemeMode.Light => "앱 테마를 밝게로 바꿨습니다.",
+            ChromeThemeMode.Dark => "앱 테마를 어둡게로 바꿨습니다.",
+            _ => "앱 테마가 Windows 시스템 설정을 따릅니다."
         };
     }
 
@@ -127,7 +128,7 @@ public partial class MainWindow : Window
         SyncThemeMenuChecks();
         ApplyTerminalChrome();
         _ = ApplyTerminalThemeAsync();
-        StatusText.Text = "터미널 테마: " + TerminalTheme.CurrentPalette().Name;
+        StatusText.Text = "세션 탭 테마: " + TerminalTheme.CurrentPalette().Name;
     }
 
     private void SyncThemeMenuChecks()
@@ -147,12 +148,19 @@ public partial class MainWindow : Window
         var background = new System.Windows.Media.SolidColorBrush(palette.BackgroundColor);
         TerminalHost.Background = background;
         ShellWell.Background = background;
-        var drawing = System.Drawing.Color.FromArgb(
-            palette.BackgroundColor.R,
-            palette.BackgroundColor.G,
-            palette.BackgroundColor.B);
         foreach (var pane in AllPanes())
-            pane.ApplyChrome(background, drawing);
+            ApplyPaneTheme(pane);
+    }
+
+    private TerminalPalette PaletteForPane(SessionPaneView pane) =>
+        TerminalTheme.PaletteForSession(pane.ActiveSession?.Profile.Theme);
+
+    private void ApplyPaneTheme(SessionPaneView pane)
+    {
+        var palette = PaletteForPane(pane);
+        pane.ApplySessionPalette(palette);
+        if (pane.SftpSurface.Content is SftpPane sftp)
+            sftp.ApplySessionPalette(palette);
     }
 
     private async Task ApplyTerminalThemeAsync()
@@ -164,7 +172,10 @@ public partial class MainWindow : Window
             return;
         }
         foreach (var pane in AllPanes())
-            await ApplyThemeToViewAsync(pane.TerminalView);
+        {
+            ApplyPaneTheme(pane);
+            await ApplyThemeToViewAsync(pane.TerminalView, PaletteForPane(pane));
+        }
         var palette = TerminalTheme.CurrentPalette();
         WriteEvidence("theme-apply.txt", TerminalTheme.Mode + " " + palette.Name + " " + palette.Background + " chrome=" + ThemeManager.Mode + " chromeLight=" + ThemeManager.IsChromeLight());
         var payload = JsonSerializer.Serialize(new

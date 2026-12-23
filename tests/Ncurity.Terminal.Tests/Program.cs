@@ -191,6 +191,7 @@ static void TestSessionExtras(CheckLog log, string dbPath)
         Username = "ncuritytest",
         Favorite = true,
         Encoding = "cp949",
+        Theme = "SjongBlack",
         JumpHost = "127.0.0.1",
         JumpPort = 2222,
         AuthMethod = SessionAuthMethod.SshAgent,
@@ -199,15 +200,15 @@ static void TestSessionExtras(CheckLog log, string dbPath)
     });
     var loaded = store.ListSessions().Single(s => s.Id == "fav");
     log.Expect("session-favorite-encoding-jump",
-        loaded.Favorite && loaded.Encoding == "cp949" && loaded.JumpHost == "127.0.0.1" && loaded.AuthMethod == SessionAuthMethod.SshAgent,
-        loaded.Encoding + " " + loaded.JumpHost);
+        loaded.Favorite && loaded.Encoding == "cp949" && loaded.JumpHost == "127.0.0.1" && loaded.AuthMethod == SessionAuthMethod.SshAgent && loaded.Theme == "SjongBlack",
+        loaded.Encoding + " " + loaded.JumpHost + " " + loaded.Theme);
     store.SetFavorite("fav", false);
     log.Expect("session-favorite-toggle", !store.ListSessions().Single(s => s.Id == "fav").Favorite, "favorite=false");
     var json = store.ExportSessionsJson();
     log.Expect("session-export-no-password", !json.Contains("password", StringComparison.OrdinalIgnoreCase), "export-bytes=" + json.Length);
     using var imported = new SqliteTerminalStore(Path.Combine(Path.GetDirectoryName(dbPath)!, "import.db"));
     var count = imported.ImportSessionsJson(json);
-    log.Expect("session-import-roundtrip", count == 1 && imported.ListSessions().Any(s => s.Name == "즐겨찾기 세션"), "count=" + count);
+    log.Expect("session-import-roundtrip", count == 1 && imported.ListSessions().Any(s => s.Name == "즐겨찾기 세션" && s.Theme == "SjongBlack"), "count=" + count);
     var columns = store.SessionColumnNames();
     log.Expect("sqlite-no-password-column-extras", columns.All(c => !c.Contains("password", StringComparison.OrdinalIgnoreCase)), string.Join(",", columns));
 }

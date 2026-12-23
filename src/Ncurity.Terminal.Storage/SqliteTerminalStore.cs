@@ -36,13 +36,13 @@ public sealed class SqliteTerminalStore : IDisposable
         using var cmd = _connection.CreateCommand();
         cmd.CommandText =
             """
-            INSERT INTO sessions (id, name, folder, host, port, username, auth_method, private_key_path, protocol, serial_port, baud_rate, favorite, encoding, jump_host, jump_port, jump_username, proxy_host, proxy_port, local_forward, remote_forward, created_utc, updated_utc)
-            VALUES ($id, $name, $folder, $host, $port, $username, $auth, $key, $protocol, $serial, $baud, $favorite, $encoding, $jumpHost, $jumpPort, $jumpUser, $proxyHost, $proxyPort, $localForward, $remoteForward, $created, $updated)
+            INSERT INTO sessions (id, name, folder, host, port, username, auth_method, private_key_path, protocol, serial_port, baud_rate, favorite, encoding, jump_host, jump_port, jump_username, proxy_host, proxy_port, local_forward, remote_forward, theme, created_utc, updated_utc)
+            VALUES ($id, $name, $folder, $host, $port, $username, $auth, $key, $protocol, $serial, $baud, $favorite, $encoding, $jumpHost, $jumpPort, $jumpUser, $proxyHost, $proxyPort, $localForward, $remoteForward, $theme, $created, $updated)
             ON CONFLICT(id) DO UPDATE SET
               name=$name, folder=$folder, host=$host, port=$port, username=$username,
               auth_method=$auth, private_key_path=$key, protocol=$protocol, serial_port=$serial, baud_rate=$baud,
               favorite=$favorite, encoding=$encoding, jump_host=$jumpHost, jump_port=$jumpPort, jump_username=$jumpUser,
-              proxy_host=$proxyHost, proxy_port=$proxyPort, local_forward=$localForward, remote_forward=$remoteForward, updated_utc=$updated;
+              proxy_host=$proxyHost, proxy_port=$proxyPort, local_forward=$localForward, remote_forward=$remoteForward, theme=$theme, updated_utc=$updated;
             """;
         cmd.Parameters.AddWithValue("$id", session.Id);
         cmd.Parameters.AddWithValue("$name", session.Name);
@@ -64,6 +64,7 @@ public sealed class SqliteTerminalStore : IDisposable
         cmd.Parameters.AddWithValue("$proxyPort", session.ProxyPort);
         cmd.Parameters.AddWithValue("$localForward", session.LocalForward ?? "");
         cmd.Parameters.AddWithValue("$remoteForward", session.RemoteForward ?? "");
+        cmd.Parameters.AddWithValue("$theme", session.Theme ?? "");
         cmd.Parameters.AddWithValue("$created", session.CreatedUtc.UtcDateTime.ToString("O"));
         cmd.Parameters.AddWithValue("$updated", session.UpdatedUtc.UtcDateTime.ToString("O"));
         cmd.ExecuteNonQuery();
@@ -76,7 +77,7 @@ public sealed class SqliteTerminalStore : IDisposable
         cmd.CommandText =
             """
             SELECT id, name, folder, host, port, username, auth_method, private_key_path, created_utc, updated_utc, protocol, serial_port, baud_rate,
-                   favorite, encoding, jump_host, jump_port, jump_username, proxy_host, proxy_port, local_forward, remote_forward
+                   favorite, encoding, jump_host, jump_port, jump_username, proxy_host, proxy_port, local_forward, remote_forward, theme
             FROM sessions ORDER BY favorite DESC, name;
             """;
         using var reader = cmd.ExecuteReader();
@@ -108,7 +109,8 @@ public sealed class SqliteTerminalStore : IDisposable
                 ProxyHost = reader.FieldCount > 18 && !reader.IsDBNull(18) ? reader.GetString(18) : "",
                 ProxyPort = reader.FieldCount > 19 && !reader.IsDBNull(19) ? reader.GetInt32(19) : 0,
                 LocalForward = reader.FieldCount > 20 && !reader.IsDBNull(20) ? reader.GetString(20) : "",
-                RemoteForward = reader.FieldCount > 21 && !reader.IsDBNull(21) ? reader.GetString(21) : ""
+                RemoteForward = reader.FieldCount > 21 && !reader.IsDBNull(21) ? reader.GetString(21) : "",
+                Theme = reader.FieldCount > 22 && !reader.IsDBNull(22) ? reader.GetString(22) : ""
             });
         }
         return list;
@@ -509,6 +511,7 @@ public sealed class SqliteTerminalStore : IDisposable
         EnsureSessionColumn("proxy_port", "INTEGER NOT NULL DEFAULT 0");
         EnsureSessionColumn("local_forward", "TEXT NOT NULL DEFAULT ''");
         EnsureSessionColumn("remote_forward", "TEXT NOT NULL DEFAULT ''");
+        EnsureSessionColumn("theme", "TEXT NOT NULL DEFAULT ''");
     }
 
     public void SetFavorite(string sessionId, bool favorite)
@@ -586,6 +589,7 @@ internal sealed class SessionExportItem
     public int ProxyPort { get; set; }
     public string LocalForward { get; set; } = "";
     public string RemoteForward { get; set; } = "";
+    public string Theme { get; set; } = "";
 
     public static SessionExportItem From(SessionProfile session) => new()
     {
@@ -608,7 +612,8 @@ internal sealed class SessionExportItem
         ProxyHost = session.ProxyHost,
         ProxyPort = session.ProxyPort,
         LocalForward = session.LocalForward,
-        RemoteForward = session.RemoteForward
+        RemoteForward = session.RemoteForward,
+        Theme = session.Theme
     };
 
     public SessionProfile ToProfile()
@@ -636,6 +641,7 @@ internal sealed class SessionExportItem
             ProxyPort = ProxyPort,
             LocalForward = LocalForward,
             RemoteForward = RemoteForward,
+            Theme = Theme ?? "",
             CreatedUtc = now,
             UpdatedUtc = now
         };

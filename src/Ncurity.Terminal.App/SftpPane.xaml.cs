@@ -34,10 +34,19 @@ public partial class SftpPane : UserControl
         _localPath = localPath;
         SessionIdentityText.Text = profile.Name + "    " + profile.Username + "@" + profile.Host + ":" + profile.Port;
         Loaded += async (_, _) => await RefreshAsync();
+        ApplySessionPalette(TerminalTheme.PaletteForSession(profile.Theme));
         if (!allowBackToTerminal)
         {
             // Keep the button but it still returns to the start/terminal surface of this session.
         }
+    }
+
+    internal void ApplySessionPalette(TerminalPalette palette)
+    {
+        var background = new System.Windows.Media.SolidColorBrush(palette.BackgroundColor);
+        var foreground = new System.Windows.Media.SolidColorBrush(palette.ForegroundColor);
+        Background = background;
+        SessionIdentityText.Foreground = foreground;
     }
 
     public SftpSession Session => _sftp;

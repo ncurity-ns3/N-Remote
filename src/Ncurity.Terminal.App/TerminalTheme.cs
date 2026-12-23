@@ -124,19 +124,30 @@ internal static class TerminalTheme
         BrightWhite = "#ECEEEE"
     };
 
-    public static TerminalPalette CurrentPalette()
+    public static TerminalPalette CurrentPalette() => PaletteFor(Mode);
+
+    public static TerminalPalette PaletteFor(TerminalThemeMode mode) => EffectiveMode(mode) switch
     {
-        return EffectiveMode() switch
+        TerminalThemeMode.Dark => Dark,
+        TerminalThemeMode.SjongBlack => SjongBlack,
+        _ => Light
+    };
+
+    public static TerminalPalette PaletteForSession(string? sessionTheme)
+    {
+        if (!string.IsNullOrWhiteSpace(sessionTheme) &&
+            Enum.TryParse<TerminalThemeMode>(sessionTheme, out var mode))
         {
-            TerminalThemeMode.Dark => Dark,
-            TerminalThemeMode.SjongBlack => SjongBlack,
-            _ => Light
-        };
+            return PaletteFor(mode);
+        }
+        return CurrentPalette();
     }
 
-    public static TerminalThemeMode EffectiveMode()
+    public static TerminalThemeMode EffectiveMode() => EffectiveMode(Mode);
+
+    public static TerminalThemeMode EffectiveMode(TerminalThemeMode mode)
     {
-        if (Mode != TerminalThemeMode.FollowChrome) return Mode;
+        if (mode != TerminalThemeMode.FollowChrome) return mode;
         return ThemeManager.IsChromeLight() ? TerminalThemeMode.Light : TerminalThemeMode.Dark;
     }
 
@@ -144,6 +155,11 @@ internal static class TerminalTheme
     {
         try
         {
+            if (Enum.TryParse<TerminalThemeMode>(AppSettings.Current.SessionTheme, out var saved))
+            {
+                Mode = saved;
+                return;
+            }
             var path = ModePath();
             if (!File.Exists(path)) return;
             if (Enum.TryParse<TerminalThemeMode>(File.ReadAllText(path).Trim(), out var mode))
@@ -154,11 +170,16 @@ internal static class TerminalTheme
         }
     }
 
+    public static void PreviewMode(TerminalThemeMode mode) => Mode = mode;
+
     public static void SetMode(TerminalThemeMode mode)
     {
         Mode = mode;
         try
         {
+            var settings = AppSettings.Current;
+            settings.SessionTheme = mode.ToString();
+            AppSettings.Save(settings);
             Directory.CreateDirectory(Path.GetDirectoryName(ModePath())!);
             File.WriteAllText(ModePath(), mode.ToString());
         }

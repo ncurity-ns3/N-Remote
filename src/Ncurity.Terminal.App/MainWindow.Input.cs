@@ -181,10 +181,10 @@ public partial class MainWindow
     }
 
 
-    private async Task ApplyThemeToViewAsync(WebView2 view)
+    private async Task ApplyThemeToViewAsync(WebView2 view, TerminalPalette? palette = null)
     {
         if (view.CoreWebView2 is null) return;
-        var palette = TerminalTheme.CurrentPalette();
+        palette ??= TerminalTheme.CurrentPalette();
         var payload = System.Text.Json.JsonSerializer.Serialize(new
         {
             background = palette.Background,
@@ -214,6 +214,7 @@ public partial class MainWindow
 
     private async Task ShowSessionInPaneAsync(ILiveTerminalSession live, SessionPaneView pane)
     {
+        ApplyPaneTheme(pane);
         if (live is LiveRdpSession rdp)
         {
             pane.ShowRdp(rdp.Pane);
@@ -223,6 +224,7 @@ public partial class MainWindow
         if (live.Profile.Protocol == SessionProtocol.Sftp)
         {
             await OpenSftpForSessionAsync(live, pane);
+            ApplyPaneTheme(pane);
             return;
         }
 
@@ -233,6 +235,8 @@ public partial class MainWindow
         }
 
         pane.ShowTerminal();
+        ApplyPaneTheme(pane);
+        await ApplyThemeToViewAsync(pane.TerminalView, PaletteForPane(pane));
         pane.DisplayedSessionId = live.Id;
         var view = pane.TerminalView;
         if (view.CoreWebView2 is null) return;

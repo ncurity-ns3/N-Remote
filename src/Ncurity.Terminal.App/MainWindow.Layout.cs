@@ -59,6 +59,7 @@ public partial class MainWindow
         };
         if (_webEnv is not null)
             _ = pane.EnsureTerminalAsync(_webEnv, TerminalView_WebMessageReceived, TerminalView_KeyDown);
+        ApplyPaneTheme(pane);
         return pane;
     }
 
@@ -117,6 +118,7 @@ public partial class MainWindow
         _focusedPane = pane;
         pane.AddStartTab();
         pane.ShowStart();
+        ApplyPaneTheme(pane);
         pane.FocusCommand();
         _activeSession = null;
         RefreshLiveSessionUi();
@@ -137,6 +139,7 @@ public partial class MainWindow
         if (_webEnv is not null)
             await created.EnsureTerminalAsync(_webEnv, TerminalView_WebMessageReceived, TerminalView_KeyDown);
         created.ShowStart();
+        ApplyPaneTheme(created);
         created.FocusCommand();
         StatusText.Text = vertical ? "세로로 새 탭을 열었습니다." : "가로로 새 탭을 열었습니다.";
     }
@@ -307,6 +310,7 @@ public partial class MainWindow
         if (session is null)
         {
             pane.ShowStart();
+            ApplyPaneTheme(pane);
             return;
         }
         await ShowSessionInPaneAsync(session, pane);

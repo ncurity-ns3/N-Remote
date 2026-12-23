@@ -77,6 +77,17 @@
           </ComboBox>
         </StackPanel>
 
+        <StackPanel x:Name="ThemePanel">
+          <Label Content="세션 탭 테마" />
+          <ComboBox x:Name="ThemeBox" AutomationProperties.Name="세션 탭 테마" Margin="0,0,0,8">
+            <ComboBoxItem Content="기본값 (새 탭과 같음)" Tag="" IsSelected="True" />
+            <ComboBoxItem Content="앱과 맞춤" Tag="FollowChrome" />
+            <ComboBoxItem Content="밝게" Tag="Light" />
+            <ComboBoxItem Content="어둡게" Tag="Dark" />
+            <ComboBoxItem Content="SJSONG Black" Tag="SjongBlack" />
+          </ComboBox>
+        </StackPanel>
+
         <Expander Header="추가 연결" Margin="0,0,0,8" AutomationProperties.Name="추가 연결">
           <StackPanel Margin="0,8,0,0">
             <Label Content="Jump 호스트" />

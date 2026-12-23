@@ -8,11 +8,21 @@ namespace Ncurity.Terminal.App;
 public partial class SettingsWindow : Window
 {
     private bool _ready;
+    private bool _saved;
     private string? _capturingAction;
+    private readonly ChromeThemeMode _originalChrome;
+    private readonly TerminalThemeMode _originalSession;
+    private readonly string _originalLanguage;
+    private readonly bool _originalPrivacy;
 
     public SettingsWindow()
     {
         InitializeComponent();
+        _originalChrome = ThemeManager.Mode;
+        _originalSession = TerminalTheme.Mode;
+        _originalLanguage = AppSettings.Current.Language;
+        _originalPrivacy = AppSettings.Current.PrivacyMode;
+        SelectChromeTheme();
         RefreshChromeText();
         SelectTerminalTheme();
         RefreshTerminalPreview();
@@ -34,18 +44,57 @@ public partial class SettingsWindow : Window
         RefreshTerminalPreview();
     }
 
+    private void ChromeThemeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_ready) return;
+        if (ChromeThemeCombo.SelectedItem is ComboBoxItem { Tag: string tag } &&
+            Enum.TryParse<ChromeThemeMode>(tag, out var mode))
+        {
+            ThemeManager.PreviewMode(mode);
+            RefreshChromeText();
+            RefreshTerminalPreview();
+        }
+    }
+
     private void TerminalThemeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!_ready) return;
         if (TerminalThemeCombo.SelectedItem is ComboBoxItem { Tag: string tag } &&
             Enum.TryParse<TerminalThemeMode>(tag, out var mode))
         {
-            TerminalTheme.SetMode(mode);
+            TerminalTheme.PreviewMode(mode);
             RefreshTerminalPreview();
         }
     }
 
+    private void Save_Click(object sender, RoutedEventArgs e)
+    {
+        var chrome = SelectedChromeTheme();
+        var session = SelectedSessionTheme();
+        var language = LanguageCombo.SelectedItem is ComboBoxItem { Tag: string tag } ? tag : "ko";
+        var settings = AppSettings.Current;
+        settings.Language = language;
+        settings.PrivacyMode = PrivacyCheck.IsChecked == true;
+        settings.ChromeTheme = chrome.ToString();
+        settings.SessionTheme = session.ToString();
+        AppSettings.Save(settings);
+        ThemeManager.SetMode(chrome);
+        TerminalTheme.SetMode(session);
+        _saved = true;
+        DialogResult = true;
+    }
+
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+    private void Settings_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (_saved) return;
+        ThemeManager.PreviewMode(_originalChrome);
+        TerminalTheme.PreviewMode(_originalSession);
+        var settings = AppSettings.Current;
+        settings.Language = _originalLanguage;
+        settings.PrivacyMode = _originalPrivacy;
+    }
 
     private void ResetShortcuts_Click(object sender, RoutedEventArgs e)
     {
@@ -89,12 +138,25 @@ public partial class SettingsWindow : Window
     {
         var mode = ThemeManager.Mode switch
         {
-            ChromeThemeMode.Light => "보기 메뉴에서 밝게로 고정",
-            ChromeThemeMode.Dark => "보기 메뉴에서 어둡게로 고정",
+            ChromeThemeMode.Light => "밝게로 고정",
+            ChromeThemeMode.Dark => "어둡게로 고정",
             _ => "Windows 시스템 설정을 따름"
         };
         var chrome = ThemeManager.IsChromeLight() ? "밝게" : "어둡게";
-        ChromeThemeText.Text = "현재 앱 크롬: " + chrome + " (" + mode + ")";
+        ChromeThemeText.Text = "현재 앱 테마: " + chrome + " (" + mode + ")";
+    }
+
+    private void SelectChromeTheme()
+    {
+        foreach (ComboBoxItem item in ChromeThemeCombo.Items)
+        {
+            if (item.Tag as string == ThemeManager.Mode.ToString())
+            {
+                ChromeThemeCombo.SelectedItem = item;
+                return;
+            }
+        }
+        ChromeThemeCombo.SelectedIndex = 0;
     }
 
     private void SelectTerminalTheme()
@@ -107,7 +169,27 @@ public partial class SettingsWindow : Window
                 return;
             }
         }
-        TerminalThemeCombo.SelectedIndex = 2;
+        TerminalThemeCombo.SelectedIndex = 0;
+    }
+
+    private ChromeThemeMode SelectedChromeTheme()
+    {
+        if (ChromeThemeCombo.SelectedItem is ComboBoxItem { Tag: string tag } &&
+            Enum.TryParse<ChromeThemeMode>(tag, out var mode))
+        {
+            return mode;
+        }
+        return ThemeManager.Mode;
+    }
+
+    private TerminalThemeMode SelectedSessionTheme()
+    {
+        if (TerminalThemeCombo.SelectedItem is ComboBoxItem { Tag: string tag } &&
+            Enum.TryParse<TerminalThemeMode>(tag, out var mode))
+        {
+            return mode;
+        }
+        return TerminalTheme.Mode;
     }
 
     private void RefreshTerminalPreview()
@@ -121,17 +203,10 @@ public partial class SettingsWindow : Window
     private void LanguageCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!_ready) return;
-        if (LanguageCombo.SelectedItem is not ComboBoxItem { Tag: string tag }) return;
-        var settings = AppSettings.Current;
-        settings.Language = tag;
-        AppSettings.Save(settings);
     }
 
     private void Privacy_Changed(object sender, RoutedEventArgs e)
     {
         if (!_ready) return;
-        var settings = AppSettings.Current;
-        settings.PrivacyMode = PrivacyCheck.IsChecked == true;
-        AppSettings.Save(settings);
     }
 }

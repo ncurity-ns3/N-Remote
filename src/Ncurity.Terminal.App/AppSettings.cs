@@ -8,6 +8,8 @@ internal sealed class AppSettings
     public bool PrivacyMode { get; set; }
     public string Language { get; set; } = "ko";
     public bool AllowOscClipboard { get; set; }
+    public string ChromeTheme { get; set; } = "";
+    public string SessionTheme { get; set; } = "";
 
     private static readonly string StorePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),

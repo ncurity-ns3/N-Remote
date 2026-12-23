@@ -167,9 +167,41 @@ internal partial class SessionPaneView : UserControl
 
     public void ApplyChrome(Brush background, System.Drawing.Color drawing)
     {
+        ApplySessionPalette(TerminalTheme.CurrentPalette(), background, drawing);
+    }
+
+    public void ApplySessionPalette(TerminalPalette palette)
+    {
+        var background = new SolidColorBrush(palette.BackgroundColor);
+        var drawing = System.Drawing.Color.FromArgb(
+            palette.BackgroundColor.R,
+            palette.BackgroundColor.G,
+            palette.BackgroundColor.B);
+        ApplySessionPalette(palette, background, drawing);
+    }
+
+    private void ApplySessionPalette(TerminalPalette palette, Brush background, System.Drawing.Color drawing)
+    {
         Background = background;
         StartSurface.Background = background;
         Terminal.DefaultBackgroundColor = drawing;
+        ApplyStartText(StartSurface, palette);
+    }
+
+    private static void ApplyStartText(DependencyObject root, TerminalPalette palette)
+    {
+        var text = new SolidColorBrush(palette.ForegroundColor);
+        var muted = new SolidColorBrush((Color)ColorConverter.ConvertFromString(palette.BrightBlack)!);
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is TextBlock block)
+            {
+                block.Foreground = block.FontSize <= 13 ? muted : text;
+            }
+            ApplyStartText(child, palette);
+        }
     }
 
     public async Task EnsureTerminalAsync(CoreWebView2Environment env, EventHandler<CoreWebView2WebMessageReceivedEventArgs> onMessage, KeyEventHandler onKey)

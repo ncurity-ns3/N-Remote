@@ -33,6 +33,11 @@ internal static class ThemeManager
     {
         try
         {
+            if (Enum.TryParse<ChromeThemeMode>(AppSettings.Current.ChromeTheme, out var saved))
+            {
+                Mode = saved;
+                return;
+            }
             var path = ModePath();
             if (!File.Exists(path)) return;
             if (Enum.TryParse<ChromeThemeMode>(File.ReadAllText(path).Trim(), out var mode))
@@ -43,11 +48,20 @@ internal static class ThemeManager
         }
     }
 
+    public static void PreviewMode(ChromeThemeMode mode)
+    {
+        Mode = mode;
+        ApplySystemTheme();
+    }
+
     public static void SetMode(ChromeThemeMode mode)
     {
         Mode = mode;
         try
         {
+            var settings = AppSettings.Current;
+            settings.ChromeTheme = mode.ToString();
+            AppSettings.Save(settings);
             Directory.CreateDirectory(Path.GetDirectoryName(ModePath())!);
             File.WriteAllText(ModePath(), mode.ToString());
         }

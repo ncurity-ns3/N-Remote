@@ -42,6 +42,7 @@ public sealed class SessionProfile
     public int ProxyPort { get; init; }
     public string LocalForward { get; init; } = "";
     public string RemoteForward { get; init; } = "";
+    public string Theme { get; init; } = "";
     public DateTimeOffset CreatedUtc { get; init; }
     public DateTimeOffset UpdatedUtc { get; init; }
 }

@@ -32,6 +32,7 @@ public partial class SessionEditWindow : Window
             SelectProtocol(SessionProtocol.Ssh);
             SelectBaud(SerialPortCatalog.DefaultBaudRate);
             SelectEncoding("utf-8");
+            SelectTheme("");
             JumpPortBox.Text = "22";
         }
         else
@@ -47,6 +48,7 @@ public partial class SessionEditWindow : Window
             SelectBaud(existing.BaudRate);
             SelectPort(existing.SerialPort);
             SelectEncoding(existing.Encoding);
+            SelectTheme(existing.Theme);
             JumpHostBox.Text = existing.JumpHost;
             JumpPortBox.Text = existing.JumpPort.ToString();
             JumpUserBox.Text = existing.JumpUsername;
@@ -234,6 +236,27 @@ public partial class SessionEditWindow : Window
         return "utf-8";
     }
 
+    private void SelectTheme(string? theme)
+    {
+        var tag = theme ?? "";
+        foreach (ComboBoxItem item in ThemeBox.Items)
+        {
+            if ((item.Tag as string ?? "") == tag)
+            {
+                ThemeBox.SelectedItem = item;
+                return;
+            }
+        }
+        ThemeBox.SelectedIndex = 0;
+    }
+
+    private string SelectedTheme()
+    {
+        if (ThemeBox.SelectedItem is ComboBoxItem item)
+            return item.Tag as string ?? "";
+        return "";
+    }
+
     private void BrowseKey_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog
@@ -284,6 +307,7 @@ public partial class SessionEditWindow : Window
                 SerialPort = portName,
                 BaudRate = baud,
                 Encoding = SelectedEncoding(),
+                Theme = SelectedTheme(),
                 Favorite = _existing?.Favorite ?? false,
                 CreatedUtc = _existing?.CreatedUtc ?? now,
                 UpdatedUtc = now
@@ -315,6 +339,7 @@ public partial class SessionEditWindow : Window
                 Port = port,
                 Username = "",
                 Protocol = SessionProtocol.Rdp,
+                Theme = SelectedTheme(),
                 Favorite = _existing?.Favorite ?? false,
                 CreatedUtc = _existing?.CreatedUtc ?? now,
                 UpdatedUtc = now
@@ -365,6 +390,7 @@ public partial class SessionEditWindow : Window
             Protocol = protocol == SessionProtocol.Sftp ? SessionProtocol.Sftp : SessionProtocol.Ssh,
             Favorite = _existing?.Favorite ?? false,
             Encoding = SelectedEncoding(),
+            Theme = SelectedTheme(),
             JumpHost = JumpHostBox.Text.Trim(),
             JumpPort = jumpPort,
             JumpUsername = JumpUserBox.Text.Trim(),
