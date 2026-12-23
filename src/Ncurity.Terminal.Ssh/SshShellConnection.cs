@@ -134,6 +134,13 @@ public sealed class SshShellConnection : IAsyncDisposable
     {
         return new KeyboardInteractiveCredential(async (context, ct) =>
         {
+            if (!string.IsNullOrEmpty(request.Password) &&
+                context.Prompts.Count > 0 &&
+                context.Prompts.All(prompt => !prompt.Echo))
+            {
+                return context.Prompts.Select(_ => request.Password).ToList();
+            }
+
             if (request.AskKeyboardInteractive is null)
                 return null;
 

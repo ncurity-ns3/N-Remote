@@ -60,7 +60,7 @@ internal sealed class QuickConnectWindow : Window
 
         _hostBox = Field(protocol == SessionProtocol.Serial ? "COM3" : "");
         _portBox = Field(protocol == SessionProtocol.Rdp ? "3389" : "22");
-        _userBox = Field(protocol is SessionProtocol.Ssh or SessionProtocol.Sftp ? Environment.UserName : "");
+        _userBox = Field("");
         _passwordBox = new PasswordBox { Margin = new Thickness(0, 0, 0, 8) };
         PasswordTab.Enable(_passwordBox);
         _authBox = new ComboBox { Margin = new Thickness(0, 0, 0, 8) };
@@ -118,16 +118,16 @@ internal sealed class QuickConnectWindow : Window
             }
             else
             {
-                panel.Children.Add(Label("사용자"));
-                panel.Children.Add(_userBox);
                 panel.Children.Add(Label("인증"));
                 panel.Children.Add(_authBox);
-                SetTab(_userBox, tab++);
+                panel.Children.Add(Label("사용자"));
+                panel.Children.Add(_userBox);
                 SetTab(_authBox, tab++);
+                SetTab(_userBox, tab++);
 
                 _passwordPanel.Children.Add(Label("비밀번호"));
                 _passwordPanel.Children.Add(_passwordBox);
-                _passwordPanel.Children.Add(Hint("비밀번호는 이번 연결에만 씁니다. 키 암호는 연결할 때 묻고 평문으로 저장하지 않습니다."));
+                _passwordPanel.Children.Add(Hint("비워 두면 연결할 때 로그인 창에서 묻습니다. 키 암호는 연결할 때 묻고 평문으로 저장하지 않습니다."));
                 SetTab(_passwordBox, tab++);
                 panel.Children.Add(_passwordPanel);
 
@@ -235,11 +235,6 @@ internal sealed class QuickConnectWindow : Window
         if (_protocol is SessionProtocol.Sftp or SessionProtocol.Ssh)
         {
             var user = _userBox.Text.Trim();
-            if (user.Length == 0)
-            {
-                _error.Text = "사용자를 입력하십시오.";
-                return;
-            }
             var sftp = _protocol == SessionProtocol.Sftp;
             var auth = SelectedAuth();
             string? keyPath = null;
@@ -258,7 +253,7 @@ internal sealed class QuickConnectWindow : Window
             Session = new SessionProfile
             {
                 Id = "adhoc-" + (sftp ? "sftp-" : "ssh-") + Guid.NewGuid().ToString("N"),
-                Name = (sftp ? "SFTP " : "") + user + "@" + target,
+                Name = (sftp ? "SFTP " : "") + (user.Length == 0 ? target : user + "@" + target),
                 Folder = "시작",
                 Host = target,
                 Port = port,

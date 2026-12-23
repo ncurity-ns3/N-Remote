@@ -2,7 +2,7 @@ using System.Windows.Media;
 
 namespace Ncurity.Terminal.App;
 
-internal readonly record struct BroadcastColors(Color Fill, Color Text, Color Border, Color ButtonFill, Color ButtonText);
+internal readonly record struct BroadcastColors(Color Fill, Color Text, Color Border);
 
 internal static class BroadcastLook
 {
@@ -22,9 +22,7 @@ internal static class BroadcastLook
             return new BroadcastColors(
                 Color.FromRgb(0x00, 0x3D, 0x00),
                 Color.FromRgb(0x00, 0xFF, 0x00),
-                Color.FromRgb(0x00, 0xFF, 0x00),
-                Color.FromRgb(0x00, 0xFF, 0x00),
-                Color.FromRgb(0x00, 0x00, 0x00));
+                Color.FromRgb(0x00, 0xFF, 0x00));
         }
 
         if (Luminance(bg) >= 140)
@@ -41,22 +39,18 @@ internal static class BroadcastLook
             : fg;
         if (ContrastRatio(fill, text) < 4.5)
             text = ContrastOn(fill);
-        return new BroadcastColors(fill, text, accent, accent, ContrastOn(accent));
+        return new BroadcastColors(fill, text, accent);
     }
 
     private static BroadcastColors Navy() => new(
         Color.FromRgb(0x1B, 0x3A, 0x6B),
         Colors.White,
-        Color.FromRgb(0x12, 0x28, 0x48),
-        Color.FromRgb(0xFF, 0xFF, 0xFF),
-        Color.FromRgb(0x1B, 0x3A, 0x6B));
+        Color.FromRgb(0x12, 0x28, 0x48));
 
     private static BroadcastColors DarkBlue() => new(
         Color.FromRgb(0x1D, 0x4E, 0xD8),
         Colors.White,
-        Color.FromRgb(0x60, 0xA5, 0xFA),
-        Color.FromRgb(0xE8, 0xEE, 0xF4),
-        Color.FromRgb(0x1D, 0x4E, 0xD8));
+        Color.FromRgb(0x60, 0xA5, 0xFA));
 
     private static bool IsSjong(TerminalPalette palette) =>
         string.Equals(palette.Name, "SJSONG Black", StringComparison.OrdinalIgnoreCase) ||

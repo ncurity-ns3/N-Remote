@@ -365,6 +365,7 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog() != true || dialog.SavedSession is null) return;
 
         _store.SaveSession(dialog.SavedSession);
+        SaveSessionPassword(dialog.SavedSession.Id, dialog.SavedPassword);
         AssertNoPasswordColumn(_store);
         ReloadSessions(dialog.SavedSession.Id);
         StatusText.Text = existing is null
@@ -672,6 +673,12 @@ public partial class MainWindow : Window
         WriteEvidence("highlight-profile.txt", profile.Id + Environment.NewLine + profile.Name + Environment.NewLine + profile.Rules.Count);
     }
 
+    private static void SaveSessionPassword(string sessionId, string password)
+    {
+        if (AppSettings.Current.PrivacyMode || string.IsNullOrEmpty(password)) return;
+        CredentialVault.Save(sessionId, password);
+    }
+
     private static void AssertNoPasswordColumn(SqliteTerminalStore store)
     {
         var columns = store.SessionColumnNames();
@@ -714,7 +721,10 @@ public partial class MainWindow : Window
                     StatusText.Text = "SFTP는 SSH 연결 후에 열 수 있습니다.";
                     return;
                 }
-                var pane = new RdpPane(session.Host, session.Port, session.Username, password);
+                var rdpPassword = password;
+                if (string.IsNullOrEmpty(rdpPassword) && !AppSettings.Current.PrivacyMode)
+                    rdpPassword = CredentialVault.TryRead(session.Id);
+                var pane = new RdpPane(session.Host, session.Port, session.Username, rdpPassword);
                 var rdpLive = new LiveRdpSession
                 {
                     Id = Guid.NewGuid().ToString("N"),
@@ -764,6 +774,18 @@ public partial class MainWindow : Window
                 _ = ReadLoopAsync(serialLive);
                 await FocusTerminalAsync();
                 return;
+            }
+
+            if (session.Protocol is SessionProtocol.Ssh or SessionProtocol.Sftp)
+            {
+                var filled = PromptMissingLogin(session, password);
+                if (filled is null)
+                {
+                    StatusText.Text = "연결을 취소했습니다.";
+                    return;
+                }
+                session = filled.Value.Session;
+                password = filled.Value.Password;
             }
 
             var trusted = _store!.GetKnownHostFingerprint(session.Host, session.Port);
@@ -851,7 +873,7 @@ public partial class MainWindow : Window
         var pane = FocusedPane();
         if (pane is not null) await ShowPaneAsync(pane);
         RefreshLiveSessionUi();
-        RefreshBroadcastBar();
+        ApplyBroadcastIndicators();
     }
 
     private async Task DisconnectAllAsync()
@@ -962,7 +984,7 @@ public partial class MainWindow : Window
             await Dispatcher.InvokeAsync(() =>
             {
                 StatusText.Text = "셸 수신 오류: " + ex.Message;
-                RefreshBroadcastBar();
+                ApplyBroadcastIndicators();
             });
         }
     }
@@ -988,7 +1010,7 @@ public partial class MainWindow : Window
         }
         await FocusTerminalAsync();
         RefreshLiveSessionUi();
-        RefreshBroadcastBar();
+        ApplyBroadcastIndicators();
     }
 
     private async Task CloseSftpPaneAsync(string sessionId)
@@ -1135,31 +1157,16 @@ public partial class MainWindow : Window
         }
 
         _broadcastOn = true;
-        BroadcastBar.Visibility = Visibility.Visible;
-        RefreshBroadcastBar();
         ApplyBroadcastIndicators();
         StatusText.Text = "모든 세션으로 보내기가 켜졌습니다. 한 SSH 터미널에 입력하면 대상 세션에도 전달됩니다.";
         WriteEvidence("broadcast-on.txt", string.Join(Environment.NewLine, BroadcastTargets().Select(t => t.Profile.Name)));
     }
 
-    private void BroadcastOff_Click(object sender, RoutedEventArgs e) => TurnBroadcastOff();
-
     private void TurnBroadcastOff()
     {
         _broadcastOn = false;
-        BroadcastBar.Visibility = Visibility.Collapsed;
         ApplyBroadcastIndicators();
         StatusText.Text = "모든 세션으로 보내기를 껐습니다.";
-    }
-
-    private void RefreshBroadcastBar()
-    {
-        ApplyBroadcastIndicators();
-        if (!_broadcastOn) return;
-        var targets = BroadcastTargets();
-        BroadcastTargetsText.Text = targets.Count == 0
-            ? "보낼 연결된 SSH 세션 없음"
-            : "대상: " + string.Join(", ", targets.Select(t => t.Profile.Name + " (" + FolderName(t.Profile) + ")"));
     }
 
     private void ApplyBroadcastIndicators()
@@ -1178,13 +1185,6 @@ public partial class MainWindow : Window
             ? FreezeBrush(look.Text)
             : (System.Windows.Media.Brush)FindResource("UiTextBrush");
         BroadcastButton.FontWeight = _broadcastOn ? FontWeights.Bold : FontWeights.SemiBold;
-        BroadcastBar.Background = FreezeBrush(look.Fill);
-        BroadcastBar.BorderBrush = FreezeBrush(look.Border);
-        BroadcastBarTitle.Foreground = FreezeBrush(look.Text);
-        BroadcastTargetsText.Foreground = FreezeBrush(look.Text);
-        BroadcastOffButton.Background = FreezeBrush(look.ButtonFill);
-        BroadcastOffButton.Foreground = FreezeBrush(look.ButtonText);
-        BroadcastOffButton.BorderBrush = FreezeBrush(look.ButtonFill);
     }
 
     private static System.Windows.Media.SolidColorBrush FreezeBrush(System.Windows.Media.Color color)
@@ -1196,9 +1196,6 @@ public partial class MainWindow : Window
 
     private List<ILiveTerminalSession> BroadcastTargets() =>
         _liveSessions.Where(s => s.IsOpen && s.Profile.Protocol == SessionProtocol.Ssh).ToList();
-
-    private static string FolderName(SessionProfile session) =>
-        string.IsNullOrWhiteSpace(session.Folder) ? "기본" : session.Folder;
 
     private async Task ForwardBroadcastAsync(ILiveTerminalSession source, string data)
     {
@@ -1427,6 +1424,64 @@ public partial class MainWindow : Window
         panel.Children.Add(combo);
         dialog.Content = panel;
         return dialog.ShowDialog() == true ? result : null;
+    }
+
+    private (SessionProfile Session, string? Password)? PromptMissingLogin(SessionProfile session, string? password)
+    {
+        var needUser = string.IsNullOrWhiteSpace(session.Username);
+        var needPassword = string.IsNullOrEmpty(password) &&
+            session.AuthMethod is SessionAuthMethod.Password or SessionAuthMethod.KeyboardInteractiveThenPassword;
+        if (!needUser)
+            return (session, password);
+
+        var fields = new List<KeyboardInteractiveField>
+        {
+            new() { Prompt = "사용자", Echo = true }
+        };
+        if (needPassword)
+            fields.Add(new KeyboardInteractiveField { Prompt = "비밀번호", Echo = false });
+
+        var answers = KeyboardInteractiveWindow.Ask(this, new KeyboardInteractiveChallenge
+        {
+            Name = "로그인",
+            Instruction = session.Host + ":" + session.Port,
+            Fields = fields
+        });
+        if (answers is null || answers.Count == 0 || string.IsNullOrWhiteSpace(answers[0]))
+            return null;
+
+        var username = answers[0].Trim();
+        var nextPassword = password;
+        if (needPassword && answers.Count > 1)
+            nextPassword = answers[1];
+
+        var prefix = session.Protocol == SessionProtocol.Sftp ? "SFTP " : "";
+        return (new SessionProfile
+        {
+            Id = session.Id,
+            Name = prefix + username + "@" + session.Host,
+            Folder = session.Folder,
+            Host = session.Host,
+            Port = session.Port,
+            Username = username,
+            AuthMethod = session.AuthMethod,
+            PrivateKeyPath = session.PrivateKeyPath,
+            Protocol = session.Protocol,
+            SerialPort = session.SerialPort,
+            BaudRate = session.BaudRate,
+            Favorite = session.Favorite,
+            Encoding = session.Encoding,
+            JumpHost = session.JumpHost,
+            JumpPort = session.JumpPort,
+            JumpUsername = session.JumpUsername,
+            ProxyHost = session.ProxyHost,
+            ProxyPort = session.ProxyPort,
+            LocalForward = session.LocalForward,
+            RemoteForward = session.RemoteForward,
+            Theme = session.Theme,
+            CreatedUtc = session.CreatedUtc,
+            UpdatedUtc = session.UpdatedUtc
+        }, nextPassword);
     }
 
     private static string? PromptPassword(Window owner, string? sessionId = null, string title = "비밀번호")

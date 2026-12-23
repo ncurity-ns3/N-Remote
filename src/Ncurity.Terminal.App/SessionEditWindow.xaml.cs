@@ -11,6 +11,7 @@ public partial class SessionEditWindow : Window
     private readonly SessionProfile? _existing;
 
     public SessionProfile? SavedSession { get; private set; }
+    public string SavedPassword { get; private set; } = "";
 
     public SessionEditWindow(SessionProfile? existing)
     {
@@ -19,6 +20,7 @@ public partial class SessionEditWindow : Window
         HeadingText.Text = existing is null ? "새 세션" : "세션 속성";
         Title = HeadingText.Text;
         RefreshPorts();
+        PasswordTab.Enable(PasswordBox);
 
         if (existing is null)
         {
@@ -56,6 +58,8 @@ public partial class SessionEditWindow : Window
             ProxyPortBox.Text = existing.ProxyPort > 0 ? existing.ProxyPort.ToString() : "";
             LocalForwardBox.Text = existing.LocalForward;
             RemoteForwardBox.Text = existing.RemoteForward;
+            if (!AppSettings.Current.PrivacyMode)
+                PasswordBox.Password = CredentialVault.TryRead(existing.Id) ?? "";
         }
 
         UpdateProtocolPanels();
@@ -71,7 +75,7 @@ public partial class SessionEditWindow : Window
         if (HostLabel is null || HostBox is null || PortLabel is null || PortBox is null ||
             UserLabel is null || UsernameBox is null || AuthLabel is null || AuthBox is null ||
             SerialPanel is null || KeyPanel is null || PasswordHint is null || RdpHint is null ||
-            EncodingPanel is null)
+            EncodingPanel is null || PasswordLabel is null || PasswordBox is null)
         {
             return;
         }
@@ -93,6 +97,9 @@ public partial class SessionEditWindow : Window
         KeyPanel.Visibility = sshLike && SelectedAuth() == SessionAuthMethod.PublicKey ? Visibility.Visible : Visibility.Collapsed;
         PasswordHint.Visibility = sshLike && SelectedAuth() != SessionAuthMethod.PublicKey ? Visibility.Visible : Visibility.Collapsed;
         RdpHint.Visibility = rdp ? Visibility.Visible : Visibility.Collapsed;
+        var showPassword = rdp || (sshLike && SelectedAuth() is SessionAuthMethod.Password or SessionAuthMethod.KeyboardInteractive or SessionAuthMethod.KeyboardInteractiveThenPassword);
+        PasswordLabel.Visibility = showPassword ? Visibility.Visible : Visibility.Collapsed;
+        PasswordBox.Visibility = showPassword ? Visibility.Visible : Visibility.Collapsed;
         if (rdp && (string.IsNullOrWhiteSpace(PortBox.Text) || PortBox.Text.Trim() == "22"))
             PortBox.Text = "3389";
         if (sshLike && PortBox.Text.Trim() == "3389" && _existing is null)
@@ -106,6 +113,7 @@ public partial class SessionEditWindow : Window
         var publicKey = SelectedAuth() == SessionAuthMethod.PublicKey;
         KeyPanel.Visibility = publicKey ? Visibility.Visible : Visibility.Collapsed;
         PasswordHint.Visibility = publicKey ? Visibility.Collapsed : Visibility.Visible;
+        UpdateProtocolPanels();
     }
 
     private void RefreshPorts()
@@ -332,6 +340,7 @@ public partial class SessionEditWindow : Window
                 CreatedUtc = _existing?.CreatedUtc ?? now,
                 UpdatedUtc = now
             };
+            SavedPassword = "";
             DialogResult = true;
             return;
         }
@@ -364,6 +373,7 @@ public partial class SessionEditWindow : Window
                 CreatedUtc = _existing?.CreatedUtc ?? now,
                 UpdatedUtc = now
             };
+            SavedPassword = PasswordBox.Password;
             DialogResult = true;
             return;
         }
@@ -421,6 +431,9 @@ public partial class SessionEditWindow : Window
             CreatedUtc = _existing?.CreatedUtc ?? now,
             UpdatedUtc = now
         };
+        SavedPassword = auth is SessionAuthMethod.PublicKey or SessionAuthMethod.SshAgent
+            ? ""
+            : PasswordBox.Password;
         DialogResult = true;
     }
 

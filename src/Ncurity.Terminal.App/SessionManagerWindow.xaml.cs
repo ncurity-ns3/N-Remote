@@ -199,6 +199,8 @@ public partial class SessionManagerWindow : Window
         var dialog = new SessionEditWindow(existing) { Owner = this };
         if (dialog.ShowDialog() != true || dialog.SavedSession is null) return;
         _store.SaveSession(dialog.SavedSession);
+        if (!AppSettings.Current.PrivacyMode && !string.IsNullOrEmpty(dialog.SavedPassword))
+            CredentialVault.Save(dialog.SavedSession.Id, dialog.SavedPassword);
         SessionsChanged = true;
         Reload(dialog.SavedSession.Id);
     }
