@@ -17,6 +17,7 @@ try
     TestUserHighlight(log, Path.Combine(work, "user-highlight.db"));
     TestSessionStore(log, dbPath);
     TestFolderDelete(log, Path.Combine(work, "folder-delete.db"));
+    TestFolderOrder(log, Path.Combine(work, "folder-order.db"));
     TestNoAutoConnect(log, dbPath);
     TestSessionExtras(log, Path.Combine(work, "extras.db"));
     TestScpPath(log);
@@ -212,6 +213,19 @@ static void TestFolderDelete(CheckLog log, string dbPath)
         && store.ListSessionsInFolder("기본").Count == 0
         && store.ListSessions().Any(s => s.Id == "keep"),
         "count=" + store.ListSessions().Count);
+}
+
+static void TestFolderOrder(CheckLog log, string dbPath)
+{
+    using var store = new SqliteTerminalStore(dbPath);
+    store.SaveFolder("가");
+    store.SaveFolder("나");
+    store.SaveFolder("다");
+    log.Expect("folder-order-created", string.Join(",", store.ListFolders()) == "가,나,다", string.Join(",", store.ListFolders()));
+    store.MoveFolder("다", 0);
+    log.Expect("folder-order-moved", string.Join(",", store.ListFolders()) == "다,가,나", string.Join(",", store.ListFolders()));
+    store.RenameFolder("가", "이름");
+    log.Expect("folder-order-rename-keeps-place", string.Join(",", store.ListFolders()) == "다,이름,나", string.Join(",", store.ListFolders()));
 }
 
 static void TestSessionExtras(CheckLog log, string dbPath)

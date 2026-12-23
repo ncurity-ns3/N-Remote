@@ -295,6 +295,9 @@ public partial class MainWindow
     private void SessionTreeMenu_Opened(object sender, RoutedEventArgs e)
     {
         SessionDisconnectMenuItem.IsEnabled = FindLiveForSelectedSession() is not null;
+        var folderSelected = _selectedNode?.IsFolder == true;
+        FolderMoveUpMenuItem.IsEnabled = folderSelected;
+        FolderMoveDownMenuItem.IsEnabled = folderSelected;
     }
 
     private async void SessionDisconnect_Click(object sender, RoutedEventArgs e)

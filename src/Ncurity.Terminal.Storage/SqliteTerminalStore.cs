@@ -118,18 +118,28 @@ public sealed class SqliteTerminalStore : IDisposable
 
     public IReadOnlyList<string> ListFolders()
     {
-        var names = new HashSet<string>(StringComparer.CurrentCulture);
+        var ordered = new List<string>();
+        var seen = new HashSet<string>(StringComparer.CurrentCulture);
         using (var folderCmd = _connection.CreateCommand())
         {
-            folderCmd.CommandText = "SELECT name FROM folders;";
+            folderCmd.CommandText = "SELECT name FROM folders ORDER BY sort_order, name;";
             using var reader = folderCmd.ExecuteReader();
-            while (reader.Read()) names.Add(reader.GetString(0));
+            while (reader.Read())
+            {
+                var name = reader.GetString(0);
+                if (seen.Add(name)) ordered.Add(name);
+            }
         }
+
+        var extras = new List<string>();
         foreach (var session in ListSessions())
         {
-            if (!string.IsNullOrWhiteSpace(session.Folder)) names.Add(session.Folder);
+            if (string.IsNullOrWhiteSpace(session.Folder)) continue;
+            if (seen.Add(session.Folder)) extras.Add(session.Folder);
         }
-        return names.OrderBy(n => n, StringComparer.CurrentCulture).ToList();
+        extras.Sort(StringComparer.CurrentCulture);
+        ordered.AddRange(extras);
+        return ordered;
     }
 
     public void SaveFolder(string name)
@@ -137,9 +147,52 @@ public sealed class SqliteTerminalStore : IDisposable
         var folder = name.Trim();
         if (folder.Length == 0) throw new InvalidOperationException("폴더 이름이 비어 있습니다.");
         using var cmd = _connection.CreateCommand();
-        cmd.CommandText = "INSERT OR IGNORE INTO folders (name) VALUES ($name);";
+        cmd.CommandText =
+            """
+            INSERT OR IGNORE INTO folders (name, sort_order)
+            VALUES ($name, (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM folders));
+            """;
         cmd.Parameters.AddWithValue("$name", folder);
         cmd.ExecuteNonQuery();
+    }
+
+    public void MoveFolder(string name, int newIndex)
+    {
+        var folder = name.Trim();
+        if (folder.Length == 0) throw new InvalidOperationException("폴더 이름이 비어 있습니다.");
+        SaveFolder(folder);
+        var names = ListFolders().ToList();
+        var current = names.FindIndex(item => string.Equals(item, folder, StringComparison.CurrentCulture));
+        if (current < 0) throw new InvalidOperationException("폴더를 찾지 못했습니다.");
+        names.RemoveAt(current);
+        var target = Math.Clamp(newIndex, 0, names.Count);
+        names.Insert(target, folder);
+        SetFolderOrder(names);
+    }
+
+    public void SetFolderOrder(IReadOnlyList<string> names)
+    {
+        using var tx = _connection.BeginTransaction();
+        for (var i = 0; i < names.Count; i++)
+        {
+            var folder = names[i].Trim();
+            if (folder.Length == 0) continue;
+            using (var insert = _connection.CreateCommand())
+            {
+                insert.Transaction = tx;
+                insert.CommandText = "INSERT OR IGNORE INTO folders (name, sort_order) VALUES ($name, $order);";
+                insert.Parameters.AddWithValue("$name", folder);
+                insert.Parameters.AddWithValue("$order", i);
+                insert.ExecuteNonQuery();
+            }
+            using var update = _connection.CreateCommand();
+            update.Transaction = tx;
+            update.CommandText = "UPDATE folders SET sort_order=$order WHERE name=$name;";
+            update.Parameters.AddWithValue("$order", i);
+            update.Parameters.AddWithValue("$name", folder);
+            update.ExecuteNonQuery();
+        }
+        tx.Commit();
     }
 
     public void RenameFolder(string currentName, string newName)
@@ -161,19 +214,24 @@ public sealed class SqliteTerminalStore : IDisposable
             sessions.Parameters.AddWithValue("$updated", DateTimeOffset.UtcNow.UtcDateTime.ToString("O"));
             sessions.ExecuteNonQuery();
         }
-        using (var remove = _connection.CreateCommand())
+        using (var rename = _connection.CreateCommand())
         {
-            remove.Transaction = tx;
-            remove.CommandText = "DELETE FROM folders WHERE name=$from;";
-            remove.Parameters.AddWithValue("$from", from);
-            remove.ExecuteNonQuery();
-        }
-        using (var insert = _connection.CreateCommand())
-        {
-            insert.Transaction = tx;
-            insert.CommandText = "INSERT OR IGNORE INTO folders (name) VALUES ($to);";
-            insert.Parameters.AddWithValue("$to", to);
-            insert.ExecuteNonQuery();
+            rename.Transaction = tx;
+            rename.CommandText = "UPDATE folders SET name=$to WHERE name=$from;";
+            rename.Parameters.AddWithValue("$to", to);
+            rename.Parameters.AddWithValue("$from", from);
+            if (rename.ExecuteNonQuery() == 0)
+            {
+                using var insert = _connection.CreateCommand();
+                insert.Transaction = tx;
+                insert.CommandText =
+                    """
+                    INSERT OR IGNORE INTO folders (name, sort_order)
+                    VALUES ($to, (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM folders));
+                    """;
+                insert.Parameters.AddWithValue("$to", to);
+                insert.ExecuteNonQuery();
+            }
         }
         tx.Commit();
     }
@@ -225,7 +283,11 @@ public sealed class SqliteTerminalStore : IDisposable
             using (var insert = _connection.CreateCommand())
             {
                 insert.Transaction = tx;
-                insert.CommandText = "INSERT OR IGNORE INTO folders (name) VALUES ($name);";
+                insert.CommandText =
+                    """
+                    INSERT OR IGNORE INTO folders (name, sort_order)
+                    VALUES ($name, (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM folders));
+                    """;
                 insert.Parameters.AddWithValue("$name", destination);
                 insert.ExecuteNonQuery();
             }
@@ -481,7 +543,8 @@ public sealed class SqliteTerminalStore : IDisposable
               updated_utc TEXT NOT NULL
             );
             CREATE TABLE IF NOT EXISTS folders (
-              name TEXT PRIMARY KEY
+              name TEXT PRIMARY KEY,
+              sort_order INTEGER NOT NULL DEFAULT 0
             );
             CREATE TABLE IF NOT EXISTS known_hosts (
               host TEXT NOT NULL,
@@ -532,6 +595,47 @@ public sealed class SqliteTerminalStore : IDisposable
         EnsureSessionColumn("local_forward", "TEXT NOT NULL DEFAULT ''");
         EnsureSessionColumn("remote_forward", "TEXT NOT NULL DEFAULT ''");
         EnsureSessionColumn("theme", "TEXT NOT NULL DEFAULT ''");
+        EnsureFolderOrder();
+    }
+
+    private void EnsureFolderOrder()
+    {
+        if (!FolderColumnNames().Any(c => string.Equals(c, "sort_order", StringComparison.OrdinalIgnoreCase)))
+        {
+            using var alter = _connection.CreateCommand();
+            alter.CommandText = "ALTER TABLE folders ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0;";
+            alter.ExecuteNonQuery();
+        }
+
+        var names = new List<string>();
+        using (var cmd = _connection.CreateCommand())
+        {
+            cmd.CommandText = "SELECT name, sort_order FROM folders ORDER BY name;";
+            using var reader = cmd.ExecuteReader();
+            var orders = new HashSet<int>();
+            var needsBackfill = false;
+            while (reader.Read())
+            {
+                names.Add(reader.GetString(0));
+                var order = reader.GetInt32(1);
+                if (!orders.Add(order)) needsBackfill = true;
+            }
+            if (names.Count > 1 && orders.Count == 1 && orders.Contains(0)) needsBackfill = true;
+            if (!needsBackfill) return;
+        }
+
+        names.Sort(StringComparer.CurrentCulture);
+        SetFolderOrder(names);
+    }
+
+    private IReadOnlyList<string> FolderColumnNames()
+    {
+        using var cmd = _connection.CreateCommand();
+        cmd.CommandText = "PRAGMA table_info(folders);";
+        using var reader = cmd.ExecuteReader();
+        var names = new List<string>();
+        while (reader.Read()) names.Add(reader.GetString(1));
+        return names;
     }
 
     public void SetFavorite(string sessionId, bool favorite)

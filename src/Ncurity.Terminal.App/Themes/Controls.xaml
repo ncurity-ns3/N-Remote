@@ -147,6 +147,7 @@
     <Setter Property="Padding" Value="0" />
     <Setter Property="Margin" Value="0,1" />
     <Setter Property="IsExpanded" Value="True" />
+    <Setter Property="AllowDrop" Value="True" />
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="TreeViewItem">
@@ -236,7 +237,8 @@
                   Padding="{TemplateBinding Padding}">
             <ScrollViewer x:Name="PART_ContentHost"
                           Focusable="False"
-                          VerticalAlignment="Center" />
+                          VerticalAlignment="Stretch"
+                          HorizontalAlignment="Stretch" />
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsKeyboardFocused" Value="True">

@@ -200,13 +200,20 @@
                    AutomationProperties.Name="세션 검색" TextChanged="SessionSearchBox_TextChanged" />
           <TreeView x:Name="SessionTree"
                     AutomationProperties.Name="세션 트리"
+                    AllowDrop="True"
                     SelectedItemChanged="SessionTree_SelectedItemChanged"
                     MouseDoubleClick="SessionTree_MouseDoubleClick"
-                    PreviewMouseRightButtonDown="SessionTree_PreviewMouseRightButtonDown">
+                    PreviewMouseRightButtonDown="SessionTree_PreviewMouseRightButtonDown"
+                    PreviewMouseLeftButtonDown="SessionTree_PreviewMouseLeftButtonDown"
+                    PreviewMouseMove="SessionTree_PreviewMouseMove"
+                    DragOver="SessionTree_DragOver"
+                    Drop="SessionTree_Drop">
             <TreeView.ContextMenu>
               <ContextMenu Opened="SessionTreeMenu_Opened">
                 <MenuItem Header="새 폴더" Click="NewFolder_Click" AutomationProperties.Name="새 폴더" />
                 <MenuItem Header="폴더 이름 바꾸기" Click="RenameFolder_Click" AutomationProperties.Name="폴더 이름 바꾸기" />
+                <MenuItem x:Name="FolderMoveUpMenuItem" Header="폴더 위로" Click="FolderMoveUp_Click" AutomationProperties.Name="폴더 위로" />
+                <MenuItem x:Name="FolderMoveDownMenuItem" Header="폴더 아래로" Click="FolderMoveDown_Click" AutomationProperties.Name="폴더 아래로" />
                 <MenuItem Header="폴더 삭제" Click="FolderDelete_Click" AutomationProperties.Name="폴더 삭제" />
                 <MenuItem Header="세션 이동" Click="MoveSession_Click" AutomationProperties.Name="세션 이동" />
                 <Separator />

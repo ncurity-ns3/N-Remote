@@ -539,10 +539,13 @@ public partial class MainWindow : Window
         foreach (var session in sessions)
         {
             var folder = string.IsNullOrWhiteSpace(session.Folder) ? "기본" : session.Folder;
-            if (!folderNames.Contains(folder, StringComparer.CurrentCulture)) folderNames.Add(folder);
+            if (!folderNames.Contains(folder, StringComparer.CurrentCulture))
+            {
+                _store.SaveFolder(folder);
+                folderNames.Add(folder);
+            }
         }
         var folders = folderNames
-            .OrderBy(name => name, StringComparer.CurrentCulture)
             .Select(name =>
             {
                 var folder = new SessionTreeNode { Title = name, IsFolder = true };
@@ -1390,32 +1393,92 @@ public partial class MainWindow : Window
         var dialog = new Window
         {
             Title = title,
-            Width = 380,
-            Height = 180,
+            Width = 420,
+            Height = 230,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Owner = owner,
             ResizeMode = ResizeMode.NoResize,
-            Background = (System.Windows.Media.Brush)Application.Current.FindResource("UiPanelBrush")
+            Background = (System.Windows.Media.Brush)Application.Current.FindResource("UiPanelBrush"),
+            Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("UiTextBrush")
         };
         System.Windows.Automation.AutomationProperties.SetName(dialog, title);
-        var box = new TextBox { Text = initial, Margin = new Thickness(16, 8, 16, 8) };
+        var box = new TextBox
+        {
+            Text = initial,
+            Margin = new Thickness(16, 8, 16, 12)
+        };
+        ApplyPromptField(box);
         System.Windows.Automation.AutomationProperties.SetName(box, "폴더 이름 입력");
         var labelBlock = new TextBlock { Text = label, Margin = new Thickness(16, 16, 16, 0), Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("UiTextBrush") };
-        var ok = new Button { Content = "확인", Width = 80, Margin = new Thickness(0, 0, 8, 16), IsDefault = true };
-        var cancel = new Button { Content = "취소", Width = 80, Margin = new Thickness(0, 0, 16, 16), IsCancel = true };
+        var ok = new Button
+        {
+            Content = "확인",
+            MinWidth = 88,
+            Height = 34,
+            Margin = new Thickness(0, 0, 8, 16),
+            IsDefault = true,
+            Style = (Style)Application.Current.FindResource("PrimaryButton")
+        };
+        var cancel = new Button
+        {
+            Content = "취소",
+            MinWidth = 88,
+            Height = 34,
+            Margin = new Thickness(0, 0, 16, 16),
+            IsCancel = true
+        };
+        System.Windows.Automation.AutomationProperties.SetName(ok, "확인");
+        System.Windows.Automation.AutomationProperties.SetName(cancel, "취소");
         string? result = null;
         ok.Click += (_, _) => { result = box.Text; dialog.DialogResult = true; };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         buttons.Children.Add(ok);
         buttons.Children.Add(cancel);
-        var panel = new DockPanel();
+        var panel = new DockPanel { LastChildFill = true };
         DockPanel.SetDock(labelBlock, Dock.Top);
         DockPanel.SetDock(buttons, Dock.Bottom);
         panel.Children.Add(labelBlock);
         panel.Children.Add(buttons);
         panel.Children.Add(box);
         dialog.Content = panel;
+        dialog.Loaded += (_, _) =>
+        {
+            box.Focus();
+            box.SelectAll();
+        };
         return dialog.ShowDialog() == true ? result : null;
+    }
+
+    private static void ApplyPromptField(TextBox box)
+    {
+        var textBrush = (System.Windows.Media.Brush)Application.Current.FindResource("UiTextBrush");
+        var fillBrush = (System.Windows.Media.Brush)Application.Current.FindResource("UiElevatedBrush");
+        var borderBrush = (System.Windows.Media.Brush)Application.Current.FindResource("UiBorderBrush");
+        box.Style = null;
+        box.Foreground = textBrush;
+        box.Background = fillBrush;
+        box.BorderBrush = borderBrush;
+        box.BorderThickness = new Thickness(1);
+        box.CaretBrush = textBrush;
+        box.FontSize = 13;
+        box.Height = 36;
+        box.MinHeight = 36;
+        box.Padding = new Thickness(8, 6, 8, 6);
+        box.VerticalContentAlignment = VerticalAlignment.Center;
+        var border = new FrameworkElementFactory(typeof(Border));
+        border.SetValue(Border.BackgroundProperty, new System.Windows.TemplateBindingExtension(TextBox.BackgroundProperty));
+        border.SetValue(Border.BorderBrushProperty, new System.Windows.TemplateBindingExtension(TextBox.BorderBrushProperty));
+        border.SetValue(Border.BorderThicknessProperty, new System.Windows.TemplateBindingExtension(TextBox.BorderThicknessProperty));
+        border.SetValue(Border.PaddingProperty, new System.Windows.TemplateBindingExtension(TextBox.PaddingProperty));
+        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
+        border.SetValue(Border.SnapsToDevicePixelsProperty, true);
+        var host = new FrameworkElementFactory(typeof(ScrollViewer));
+        host.Name = "PART_ContentHost";
+        host.SetValue(ScrollViewer.FocusableProperty, false);
+        host.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Stretch);
+        host.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Stretch);
+        border.AppendChild(host);
+        box.Template = new ControlTemplate(typeof(TextBox)) { VisualTree = border };
     }
 
     private static string? PromptChoice(Window owner, string title, string label, IReadOnlyList<string> choices, string current)
@@ -1423,20 +1486,37 @@ public partial class MainWindow : Window
         var dialog = new Window
         {
             Title = title,
-            Width = 380,
-            Height = 180,
+            Width = 420,
+            SizeToContent = SizeToContent.Height,
+            MinHeight = 210,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Owner = owner,
             ResizeMode = ResizeMode.NoResize,
-            Background = (System.Windows.Media.Brush)Application.Current.FindResource("UiPanelBrush")
+            Background = (System.Windows.Media.Brush)Application.Current.FindResource("UiPanelBrush"),
+            Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("UiTextBrush")
         };
-        var combo = new ComboBox { Margin = new Thickness(16, 8, 16, 8), IsEditable = true };
+        var combo = new ComboBox { Margin = new Thickness(16, 8, 16, 12), MinHeight = 36, IsEditable = true };
         System.Windows.Automation.AutomationProperties.SetName(combo, "대상 폴더");
         foreach (var choice in choices) combo.Items.Add(choice);
         combo.Text = current;
         var labelBlock = new TextBlock { Text = label, Margin = new Thickness(16, 16, 16, 0), Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("UiTextBrush") };
-        var ok = new Button { Content = "이동", Width = 80, Margin = new Thickness(0, 0, 8, 16), IsDefault = true };
-        var cancel = new Button { Content = "취소", Width = 80, Margin = new Thickness(0, 0, 16, 16), IsCancel = true };
+        var ok = new Button
+        {
+            Content = "이동",
+            MinWidth = 88,
+            Height = 34,
+            Margin = new Thickness(0, 0, 8, 16),
+            IsDefault = true,
+            Style = (Style)Application.Current.FindResource("PrimaryButton")
+        };
+        var cancel = new Button
+        {
+            Content = "취소",
+            MinWidth = 88,
+            Height = 34,
+            Margin = new Thickness(0, 0, 16, 16),
+            IsCancel = true
+        };
         string? result = null;
         ok.Click += (_, _) => { result = combo.Text; dialog.DialogResult = true; };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
