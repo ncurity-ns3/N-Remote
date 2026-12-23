@@ -1394,7 +1394,7 @@ public partial class MainWindow : Window
         {
             Title = title,
             Width = 420,
-            Height = 230,
+            Height = 250,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Owner = owner,
             ResizeMode = ResizeMode.NoResize,
@@ -1444,7 +1444,7 @@ public partial class MainWindow : Window
         dialog.Loaded += (_, _) =>
         {
             box.Focus();
-            box.SelectAll();
+            box.CaretIndex = box.Text.Length;
         };
         return dialog.ShowDialog() == true ? result : null;
     }
@@ -1454,31 +1454,19 @@ public partial class MainWindow : Window
         var textBrush = (System.Windows.Media.Brush)Application.Current.FindResource("UiTextBrush");
         var fillBrush = (System.Windows.Media.Brush)Application.Current.FindResource("UiElevatedBrush");
         var borderBrush = (System.Windows.Media.Brush)Application.Current.FindResource("UiBorderBrush");
-        box.Style = null;
+        box.Style = new Style(typeof(TextBox));
         box.Foreground = textBrush;
         box.Background = fillBrush;
         box.BorderBrush = borderBrush;
         box.BorderThickness = new Thickness(1);
         box.CaretBrush = textBrush;
-        box.FontSize = 13;
-        box.Height = 36;
-        box.MinHeight = 36;
-        box.Padding = new Thickness(8, 6, 8, 6);
+        box.FontFamily = new System.Windows.Media.FontFamily("Malgun Gothic");
+        box.FontSize = 14;
+        box.Height = 44;
+        box.MinHeight = 44;
+        box.Padding = new Thickness(10, 8, 10, 8);
         box.VerticalContentAlignment = VerticalAlignment.Center;
-        var border = new FrameworkElementFactory(typeof(Border));
-        border.SetValue(Border.BackgroundProperty, new System.Windows.TemplateBindingExtension(TextBox.BackgroundProperty));
-        border.SetValue(Border.BorderBrushProperty, new System.Windows.TemplateBindingExtension(TextBox.BorderBrushProperty));
-        border.SetValue(Border.BorderThicknessProperty, new System.Windows.TemplateBindingExtension(TextBox.BorderThicknessProperty));
-        border.SetValue(Border.PaddingProperty, new System.Windows.TemplateBindingExtension(TextBox.PaddingProperty));
-        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
-        border.SetValue(Border.SnapsToDevicePixelsProperty, true);
-        var host = new FrameworkElementFactory(typeof(ScrollViewer));
-        host.Name = "PART_ContentHost";
-        host.SetValue(ScrollViewer.FocusableProperty, false);
-        host.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Stretch);
-        host.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Stretch);
-        border.AppendChild(host);
-        box.Template = new ControlTemplate(typeof(TextBox)) { VisualTree = border };
+        box.SnapsToDevicePixels = true;
     }
 
     private static string? PromptChoice(Window owner, string title, string label, IReadOnlyList<string> choices, string current)
