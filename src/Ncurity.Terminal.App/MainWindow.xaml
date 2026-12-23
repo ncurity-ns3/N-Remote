@@ -47,8 +47,8 @@
         </MenuItem>
         <MenuItem Header="터미널 테마">
           <MenuItem x:Name="TerminalFollowMenuItem" Header="앱과 맞춤" IsCheckable="True" Click="TerminalFollow_Click" />
-          <MenuItem x:Name="TerminalLightMenuItem" Header="밝게" IsCheckable="True" Click="TerminalLight_Click" />
-          <MenuItem x:Name="TerminalDarkMenuItem" Header="어둡게" IsCheckable="True" Click="TerminalDark_Click" />
+          <MenuItem x:Name="TerminalLightMenuItem" Header="NCURITY Light" IsCheckable="True" Click="TerminalLight_Click" />
+          <MenuItem x:Name="TerminalDarkMenuItem" Header="NCURITY Dark" IsCheckable="True" Click="TerminalDark_Click" />
           <MenuItem x:Name="TerminalSjongMenuItem" Header="SJSONG Black" IsCheckable="True" Click="TerminalSjong_Click" />
           <MenuItem x:Name="TerminalCustomMenuItem" Header="사용자 지정" IsCheckable="True" Click="TerminalCustom_Click" />
         </MenuItem>
