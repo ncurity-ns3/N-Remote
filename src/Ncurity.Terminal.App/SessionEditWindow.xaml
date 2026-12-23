@@ -15,7 +15,7 @@
     </StackPanel>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-      <StackPanel>
+      <StackPanel Margin="0,0,16,0">
         <TextBlock x:Name="HeadingText" Text="새 세션" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource UiTextBrush}" Margin="0,0,0,6" />
         <TextBlock Text="저장만 합니다. 시작하거나 저장할 때 자동 연결하지 않습니다. 비밀번호는 Windows DPAPI로 보관하고 SQLite에는 넣지 않습니다."
                    TextWrapping="Wrap" Margin="0,0,0,12" Foreground="{DynamicResource UiMutedBrush}" />
