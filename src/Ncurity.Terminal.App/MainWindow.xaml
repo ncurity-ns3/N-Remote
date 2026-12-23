@@ -155,11 +155,11 @@
             <Path Data="{StaticResource ToolbarIconSessions}" Style="{StaticResource ToolbarFillIcon}" />
           </Button>
           <Border Width="1" Background="{DynamicResource UiBorderBrush}" Margin="8,6,10,6" />
-          <Button x:Name="SshButton" Style="{StaticResource ToolbarIconButton}" Click="SshQuickConnect_Click" ToolTip="SSH 새 연결" AutomationProperties.Name="SSH">
-            <Path Data="{StaticResource ToolbarIconConnect}" Style="{StaticResource ToolbarFillIcon}" />
-          </Button>
           <Button x:Name="DisconnectButton" Style="{StaticResource ToolbarIconButton}" Click="DisconnectButton_Click" ToolTip="연결 끊기" AutomationProperties.Name="연결 끊기">
             <Path Data="{StaticResource ToolbarIconDisconnect}" Style="{StaticResource ToolbarFillIcon}" />
+          </Button>
+          <Button x:Name="SshButton" Style="{StaticResource ToolbarIconButton}" Click="SshQuickConnect_Click" ToolTip="SSH 새 연결" AutomationProperties.Name="SSH">
+            <Path Data="{StaticResource ToolbarIconSsh}" Style="{StaticResource ToolbarFillIcon}" />
           </Button>
           <Button x:Name="SftpButton" Style="{StaticResource ToolbarIconButton}" Click="SftpQuickConnect_Click" ToolTip="SFTP 새 연결" AutomationProperties.Name="SFTP">
             <Path Data="{StaticResource ToolbarIconSftp}" Style="{StaticResource ToolbarFillIcon}" />
