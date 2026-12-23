@@ -171,7 +171,7 @@
         <TextBlock Text="단축키" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource UiTextBrush}" Margin="0,16,0,6" AutomationProperties.Name="단축키" />
         <TextBlock Text="항목을 고른 뒤 새 키 조합을 누르십시오. 바꾼 단축키는 바로 저장됩니다."
                    TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{DynamicResource UiMutedBrush}" />
-        <ListBox x:Name="ShortcutList" Height="140" AutomationProperties.Name="단축키 목록" />
+        <ListBox x:Name="ShortcutList" Height="168" AutomationProperties.Name="단축키 목록" />
         <Button Content="단축키 기본값" Click="ResetShortcuts_Click" HorizontalAlignment="Left" Margin="0,8,0,0" AutomationProperties.Name="단축키 기본값" />
       </StackPanel>
     </ScrollViewer>

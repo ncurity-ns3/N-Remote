@@ -30,6 +30,7 @@ public partial class MainWindow : Window
     private SessionPaneView? _commandPane;
     private CoreWebView2Environment? _webEnv;
     private DateTime _lastShortcutUtc;
+    private readonly Dictionary<string, CancellationTokenSource> _highlightDebounce = [];
 
     public MainWindow()
     {
@@ -913,9 +914,8 @@ public partial class MainWindow : Window
                     SessionLog.Append(live.LogPath, text);
                     if (IsSessionVisible(live))
                     {
-                        WriteEvidence("terminal-output.txt", live.Output.ToString());
                         await WriteTerminalAsync(live, chunk);
-                        await ApplyHighlightsAsync(live);
+                        ScheduleHighlights(live);
                     }
                 }
                 if (eof)
@@ -1040,7 +1040,7 @@ public partial class MainWindow : Window
                     UpdatedUtc = DateTimeOffset.UtcNow
                 };
             WriteEvidence("start-command.txt", "serial " + command.Host + " " + command.BaudRate);
-            await ConnectSessionAsync(session, openSftp: false);
+            await ConnectSessionAsync(session, openSftp: false, forceNew: true);
             return;
         }
 
@@ -1063,7 +1063,7 @@ public partial class MainWindow : Window
                     UpdatedUtc = DateTimeOffset.UtcNow
                 };
             WriteEvidence("start-command.txt", "rdp " + command.Host + ":" + command.Port);
-            await ConnectSessionAsync(session, openSftp: false);
+            await ConnectSessionAsync(session, openSftp: false, forceNew: true);
             return;
         }
 
@@ -1089,7 +1089,7 @@ public partial class MainWindow : Window
         };
 
         WriteEvidence("start-command.txt", command.Verb + " " + command.Username + "@" + command.Host + ":" + command.Port);
-        await ConnectSessionAsync(session, openSftp: command.Verb == "sftp");
+        await ConnectSessionAsync(session, openSftp: command.Verb == "sftp", forceNew: true);
     }
 
     private async void SerialMenu_Click(object sender, RoutedEventArgs e) =>
@@ -1129,18 +1129,11 @@ public partial class MainWindow : Window
             return;
         }
 
-        var targets = BroadcastTargets();
-        if (targets.Count == 0)
-        {
-            StatusText.Text = "명령을 보낼 연결 세션이 없습니다.";
-            return;
-        }
-
         _broadcastOn = true;
         BroadcastBar.Visibility = Visibility.Visible;
         RefreshBroadcastBar();
-        StatusText.Text = "브로드캐스트가 켜졌습니다. 보내기 전에 대상을 확인하십시오.";
-        WriteEvidence("broadcast-on.txt", string.Join(Environment.NewLine, targets.Select(t => t.Profile.Name)));
+        StatusText.Text = "모든 세션으로 보내기가 켜졌습니다. 보내기 전에 대상을 확인하십시오.";
+        WriteEvidence("broadcast-on.txt", string.Join(Environment.NewLine, BroadcastTargets().Select(t => t.Profile.Name)));
     }
 
     private void BroadcastOff_Click(object sender, RoutedEventArgs e) => TurnBroadcastOff();
@@ -1150,7 +1143,7 @@ public partial class MainWindow : Window
         _broadcastOn = false;
         BroadcastBar.Visibility = Visibility.Collapsed;
         BroadcastCommandBox.Text = "";
-        StatusText.Text = "브로드캐스트를 껐습니다.";
+        StatusText.Text = "모든 세션으로 보내기를 껐습니다.";
     }
 
     private void RefreshBroadcastBar()
@@ -1158,12 +1151,12 @@ public partial class MainWindow : Window
         if (!_broadcastOn) return;
         var targets = BroadcastTargets();
         BroadcastTargetsText.Text = targets.Count == 0
-            ? "브로드캐스트 대상 없음"
+            ? "보낼 연결된 SSH 세션 없음"
             : "대상: " + string.Join(", ", targets.Select(t => t.Profile.Name + " (" + FolderName(t.Profile) + ")"));
     }
 
     private List<ILiveTerminalSession> BroadcastTargets() =>
-        _liveSessions.Where(s => s.IsOpen && s.Profile.Protocol != SessionProtocol.Rdp).ToList();
+        _liveSessions.Where(s => s.IsOpen && s.Profile.Protocol == SessionProtocol.Ssh).ToList();
 
     private static string FolderName(SessionProfile session) =>
         string.IsNullOrWhiteSpace(session.Folder) ? "기본" : session.Folder;
@@ -1181,7 +1174,7 @@ public partial class MainWindow : Window
     {
         if (!_broadcastOn)
         {
-            StatusText.Text = "브로드캐스트가 꺼져 있습니다.";
+            StatusText.Text = "모든 세션으로 보내기가 꺼져 있습니다.";
             return;
         }
 
@@ -1195,20 +1188,20 @@ public partial class MainWindow : Window
         var targets = BroadcastTargets();
         if (targets.Count == 0)
         {
-            StatusText.Text = "브로드캐스트 대상이 없습니다.";
+            StatusText.Text = "보낼 연결된 SSH 세션이 없습니다.";
             return;
         }
 
         var names = string.Join(Environment.NewLine, targets.Select(t => "- " + t.Profile.Name + "  " + t.Profile.Username + "@" + t.Profile.Host + ":" + t.Profile.Port + "  폴더 " + FolderName(t.Profile)));
         var confirm = MessageBox.Show(
             this,
-            "아래 연결된 세션에 같은 명령을 보냅니다." + Environment.NewLine + Environment.NewLine + names + Environment.NewLine + Environment.NewLine + "명령: " + command,
-            "브로드캐스트 대상 확인",
+            "아래 연결된 SSH 세션에 같은 명령을 보냅니다." + Environment.NewLine + Environment.NewLine + names + Environment.NewLine + Environment.NewLine + "명령: " + command,
+            "모든 세션으로 보내기 대상 확인",
             MessageBoxButton.OKCancel,
             MessageBoxImage.Question);
         if (confirm != MessageBoxResult.OK)
         {
-            StatusText.Text = "브로드캐스트를 보내지 않았습니다.";
+            StatusText.Text = "모든 세션으로 보내기를 취소했습니다.";
             return;
         }
 
@@ -1216,7 +1209,7 @@ public partial class MainWindow : Window
             await target.WriteAsync(command + "\n");
 
         WriteEvidence("broadcast-send.txt", command + Environment.NewLine + names);
-        StatusText.Text = "브로드캐스트를 보냈습니다. 대상 " + targets.Count + "개";
+        StatusText.Text = "모든 세션으로 보냈습니다. 대상 " + targets.Count + "개";
         BroadcastCommandBox.Text = "";
     }
 
@@ -1300,6 +1293,31 @@ public partial class MainWindow : Window
             if (view.CoreWebView2 is null) return;
             await view.CoreWebView2.ExecuteScriptAsync($"window.ncurityWrite({JsonSerializer.Serialize(b64)}, {pane.DisplayToken})");
         }).Task.Unwrap();
+    }
+
+    private void ScheduleHighlights(ILiveTerminalSession live)
+    {
+        if (_highlightDebounce.TryGetValue(live.Id, out var previous))
+        {
+            previous.Cancel();
+            previous.Dispose();
+        }
+        var cts = new CancellationTokenSource();
+        _highlightDebounce[live.Id] = cts;
+        _ = DebouncedHighlightsAsync(live, cts.Token);
+    }
+
+    private async Task DebouncedHighlightsAsync(ILiveTerminalSession live, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(80, cancellationToken);
+            if (!cancellationToken.IsCancellationRequested)
+                await ApplyHighlightsAsync(live);
+        }
+        catch (OperationCanceledException)
+        {
+        }
     }
 
     private Task ApplyHighlightsAsync() =>

@@ -11,7 +11,8 @@ internal static class ShortcutMap
         ("toggle-session-pane", "세션 창 접기 또는 펼치기", "Ctrl+OemOpenBrackets"),
         ("new-tab", "새 탭", "Ctrl+N"),
         ("split-vertical", "세로 분할", "Ctrl+Shift+N"),
-        ("split-horizontal", "가로 분할", "Alt+Shift+N")
+        ("split-horizontal", "가로 분할", "Alt+Shift+N"),
+        ("send-to-all", "모든 세션으로 보내기", "Ctrl+K")
     ];
 
     private static readonly string StorePath = Path.Combine(

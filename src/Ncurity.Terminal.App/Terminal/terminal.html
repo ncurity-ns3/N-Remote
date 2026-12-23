@@ -117,13 +117,12 @@
     }
     applyBoldForeground("#E8EEF4");
     window.ncurityWrite = function (b64, token) {
-      if (token !== displayToken) return Promise.resolve(false);
+      if (token !== displayToken) return false;
       const bin = atob(b64);
       const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return new Promise(function (resolve) {
-        term.write(bytes, function () { resolve(token === displayToken); });
-      });
+      term.write(bytes);
+      return true;
     };
     window.ncurityBufferLines = function () {
       const buf = term.buffer.active;
@@ -201,9 +200,11 @@
       const key = ev.key || "";
       const code = ev.code || "";
       const isN = key === "n" || key === "N" || code === "KeyN";
+      const isK = key === "k" || key === "K" || code === "KeyK";
       const isBracket = key === "[" || code === "BracketLeft";
       if (ev.ctrlKey && !ev.altKey && !ev.shiftKey && isBracket) return "toggle-session-pane";
       if (ev.ctrlKey && !ev.altKey && !ev.shiftKey && isN) return "new-tab";
+      if (ev.ctrlKey && !ev.altKey && !ev.shiftKey && isK) return "send-to-all";
       if (ev.ctrlKey && ev.shiftKey && !ev.altKey && isN) return "split-vertical";
       if (ev.altKey && ev.shiftKey && !ev.ctrlKey && isN) return "split-horizontal";
       return "";

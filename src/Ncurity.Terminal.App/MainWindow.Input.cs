@@ -177,6 +177,9 @@ public partial class MainWindow
             case "split-horizontal":
                 await SplitFocusedAsync(vertical: false);
                 break;
+            case "send-to-all":
+                BroadcastMenu_Click(this, new RoutedEventArgs());
+                break;
         }
     }
 

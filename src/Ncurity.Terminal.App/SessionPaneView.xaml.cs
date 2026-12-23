@@ -133,6 +133,7 @@ internal partial class SessionPaneView : UserControl
         RdpHost.Visibility = Visibility.Collapsed;
         SftpHost.Content = null;
         RdpHost.Content = null;
+        EnsureRunCommandLabel();
     }
 
     public void ShowTerminal()
@@ -192,6 +193,18 @@ internal partial class SessionPaneView : UserControl
         CommandBox.FontSize = palette.FontSize;
         CommandBox.Foreground = new SolidColorBrush(Color.FromRgb(0x1B, 0x28, 0x30));
         CommandBox.CaretBrush = new SolidColorBrush(Color.FromRgb(0x1B, 0x28, 0x30));
+        EnsureRunCommandLabel();
+    }
+
+    private void EnsureRunCommandLabel()
+    {
+        RunCommandButton.Foreground = Brushes.White;
+        if (RunCommandButton.Content is TextBlock runLabel)
+        {
+            runLabel.Text = "실행";
+            runLabel.Foreground = Brushes.White;
+            runLabel.Visibility = Visibility.Visible;
+        }
     }
 
     private static void ApplyStartText(DependencyObject root, TerminalPalette palette)

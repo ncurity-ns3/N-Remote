@@ -74,15 +74,24 @@
                          KeyDown="CommandBox_KeyDown" />
               </DockPanel>
             </Border>
-            <Button Grid.Column="1"
-                    Content="실행"
+            <Button x:Name="RunCommandButton"
+                    Grid.Column="1"
                     Style="{DynamicResource PrimaryButton}"
                     Click="RunCommand_Click"
                     Margin="10,0,0,0"
                     MinWidth="72"
                     MinHeight="42"
+                    Padding="16,8"
                     VerticalAlignment="Center"
-                    AutomationProperties.Name="시작 명령 실행" />
+                    Foreground="White"
+                    AutomationProperties.Name="시작 명령 실행">
+              <TextBlock Text="실행"
+                         Foreground="White"
+                         FontWeight="SemiBold"
+                         FontSize="13"
+                         HorizontalAlignment="Center"
+                         VerticalAlignment="Center" />
+            </Button>
           </Grid>
           <StackPanel Margin="0,14,0,0">
             <TextBlock Text="예시" FontSize="12" Foreground="{DynamicResource TerminalMutedBrush}" Margin="0,0,0,6" />
