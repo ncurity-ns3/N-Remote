@@ -100,6 +100,9 @@
         el.style.setProperty("background", currentBackground, "important");
       });
       term.options.theme = theme;
+      if (theme.fontFamily) term.options.fontFamily = theme.fontFamily;
+      if (theme.fontSize) term.options.fontSize = theme.fontSize;
+      fitAddon.fit();
     };
     window.ncurityWrite = function (b64, token) {
       if (token !== displayToken) return Promise.resolve(false);

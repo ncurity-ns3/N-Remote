@@ -50,6 +50,7 @@
           <MenuItem x:Name="TerminalLightMenuItem" Header="밝게" IsCheckable="True" Click="TerminalLight_Click" />
           <MenuItem x:Name="TerminalDarkMenuItem" Header="어둡게" IsCheckable="True" Click="TerminalDark_Click" />
           <MenuItem x:Name="TerminalSjongMenuItem" Header="SJSONG Black" IsCheckable="True" Click="TerminalSjong_Click" />
+          <MenuItem x:Name="TerminalCustomMenuItem" Header="사용자 지정" IsCheckable="True" Click="TerminalCustom_Click" />
         </MenuItem>
         <Separator />
         <MenuItem x:Name="SessionPaneMenuItem" Header="세션 창" IsCheckable="True" IsChecked="True" Click="SessionPaneMenu_Click" />

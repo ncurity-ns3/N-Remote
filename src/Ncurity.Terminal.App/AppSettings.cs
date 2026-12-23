@@ -10,6 +10,7 @@ internal sealed class AppSettings
     public bool AllowOscClipboard { get; set; }
     public string ChromeTheme { get; set; } = "";
     public string SessionTheme { get; set; } = "";
+    public CustomSessionTheme CustomSession { get; set; } = new();
 
     private static readonly string StorePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -23,7 +24,9 @@ internal sealed class AppSettings
         try
         {
             if (!File.Exists(StorePath)) return new AppSettings();
-            return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(StorePath)) ?? new AppSettings();
+            var loaded = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(StorePath)) ?? new AppSettings();
+            loaded.CustomSession ??= new CustomSessionTheme();
+            return loaded;
         }
         catch
         {

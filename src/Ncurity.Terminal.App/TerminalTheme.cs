@@ -8,7 +8,8 @@ internal enum TerminalThemeMode
     FollowChrome,
     Light,
     Dark,
-    SjongBlack
+    SjongBlack,
+    Custom
 }
 
 internal sealed class TerminalPalette
@@ -35,6 +36,8 @@ internal sealed class TerminalPalette
     public required string BrightMagenta { get; init; }
     public required string BrightCyan { get; init; }
     public required string BrightWhite { get; init; }
+    public string FontFamily { get; init; } = "Cascadia Mono, Consolas, Malgun Gothic";
+    public double FontSize { get; init; } = 14;
 
     public Color BackgroundColor => Parse(Background);
     public Color ForegroundColor => Parse(Foreground);
@@ -130,6 +133,7 @@ internal static class TerminalTheme
     {
         TerminalThemeMode.Dark => Dark,
         TerminalThemeMode.SjongBlack => SjongBlack,
+        TerminalThemeMode.Custom => (AppSettings.Current.CustomSession ?? new CustomSessionTheme()).ToPalette(),
         _ => Light
     };
 
@@ -143,10 +147,17 @@ internal static class TerminalTheme
         return CurrentPalette();
     }
 
+    public static void PreviewCustom(CustomSessionTheme theme)
+    {
+        AppSettings.Current.CustomSession = theme.Clone();
+        Mode = TerminalThemeMode.Custom;
+    }
+
     public static TerminalThemeMode EffectiveMode() => EffectiveMode(Mode);
 
     public static TerminalThemeMode EffectiveMode(TerminalThemeMode mode)
     {
+        if (mode == TerminalThemeMode.Custom) return TerminalThemeMode.Custom;
         if (mode != TerminalThemeMode.FollowChrome) return mode;
         return ThemeManager.IsChromeLight() ? TerminalThemeMode.Light : TerminalThemeMode.Dark;
     }

@@ -107,6 +107,8 @@ public partial class MainWindow : Window
 
     private void TerminalSjong_Click(object sender, RoutedEventArgs e) => ApplyTerminalMode(TerminalThemeMode.SjongBlack);
 
+    private void TerminalCustom_Click(object sender, RoutedEventArgs e) => ApplyTerminalMode(TerminalThemeMode.Custom);
+
     private void ApplyChromeMode(ChromeThemeMode mode)
     {
         ThemeManager.SetMode(mode);
@@ -140,6 +142,7 @@ public partial class MainWindow : Window
         TerminalLightMenuItem.IsChecked = TerminalTheme.Mode == TerminalThemeMode.Light;
         TerminalDarkMenuItem.IsChecked = TerminalTheme.Mode == TerminalThemeMode.Dark;
         TerminalSjongMenuItem.IsChecked = TerminalTheme.Mode == TerminalThemeMode.SjongBlack;
+        TerminalCustomMenuItem.IsChecked = TerminalTheme.Mode == TerminalThemeMode.Custom;
     }
 
     private void ApplyTerminalChrome()
@@ -200,7 +203,9 @@ public partial class MainWindow : Window
             brightBlue = palette.BrightBlue,
             brightMagenta = palette.BrightMagenta,
             brightCyan = palette.BrightCyan,
-            brightWhite = palette.BrightWhite
+            brightWhite = palette.BrightWhite,
+            fontFamily = palette.FontFamily,
+            fontSize = palette.FontSize
         });
         var result = await ready.TerminalView.CoreWebView2.ExecuteScriptAsync($"window.ncuritySetTheme({payload})");
         WriteEvidence("theme-apply-result.txt", result);

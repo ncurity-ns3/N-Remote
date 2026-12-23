@@ -207,7 +207,9 @@ public partial class MainWindow
             brightBlue = palette.BrightBlue,
             brightMagenta = palette.BrightMagenta,
             brightCyan = palette.BrightCyan,
-            brightWhite = palette.BrightWhite
+            brightWhite = palette.BrightWhite,
+            fontFamily = palette.FontFamily,
+            fontSize = palette.FontSize
         });
         await view.CoreWebView2.ExecuteScriptAsync($"window.ncuritySetTheme({payload})");
     }

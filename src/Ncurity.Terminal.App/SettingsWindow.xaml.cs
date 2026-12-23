@@ -12,6 +12,7 @@ public partial class SettingsWindow : Window
     private string? _capturingAction;
     private readonly ChromeThemeMode _originalChrome;
     private readonly TerminalThemeMode _originalSession;
+    private readonly CustomSessionTheme _originalCustom;
     private readonly string _originalLanguage;
     private readonly bool _originalPrivacy;
 
@@ -20,11 +21,14 @@ public partial class SettingsWindow : Window
         InitializeComponent();
         _originalChrome = ThemeManager.Mode;
         _originalSession = TerminalTheme.Mode;
+        _originalCustom = (AppSettings.Current.CustomSession ?? new CustomSessionTheme()).Clone();
         _originalLanguage = AppSettings.Current.Language;
         _originalPrivacy = AppSettings.Current.PrivacyMode;
         SelectChromeTheme();
         RefreshChromeText();
         SelectTerminalTheme();
+        LoadCustomTheme(_originalCustom);
+        RefreshCustomPanel();
         RefreshTerminalPreview();
         ReloadShortcuts();
         LanguageCombo.SelectedIndex = UiLang.English ? 1 : 0;
@@ -63,6 +67,7 @@ public partial class SettingsWindow : Window
             Enum.TryParse<TerminalThemeMode>(tag, out var mode))
         {
             TerminalTheme.PreviewMode(mode);
+            RefreshCustomPanel();
             RefreshTerminalPreview();
         }
     }
@@ -72,11 +77,13 @@ public partial class SettingsWindow : Window
         var chrome = SelectedChromeTheme();
         var session = SelectedSessionTheme();
         var language = LanguageCombo.SelectedItem is ComboBoxItem { Tag: string tag } ? tag : "ko";
+        var custom = ReadCustomTheme();
         var settings = AppSettings.Current;
         settings.Language = language;
         settings.PrivacyMode = PrivacyCheck.IsChecked == true;
         settings.ChromeTheme = chrome.ToString();
         settings.SessionTheme = session.ToString();
+        settings.CustomSession = custom;
         AppSettings.Save(settings);
         ThemeManager.SetMode(chrome);
         TerminalTheme.SetMode(session);
@@ -94,6 +101,7 @@ public partial class SettingsWindow : Window
         var settings = AppSettings.Current;
         settings.Language = _originalLanguage;
         settings.PrivacyMode = _originalPrivacy;
+        settings.CustomSession = _originalCustom.Clone();
     }
 
     private void ResetShortcuts_Click(object sender, RoutedEventArgs e)
@@ -198,6 +206,112 @@ public partial class SettingsWindow : Window
         TerminalThemeName.Text = palette.Name;
         TerminalPreviewBorder.Background = new SolidColorBrush(palette.BackgroundColor);
         TerminalPreviewText.Foreground = new SolidColorBrush(palette.ForegroundColor);
+        TerminalPreviewText.FontFamily = new FontFamily(palette.FontFamily);
+        TerminalPreviewText.FontSize = palette.FontSize;
+    }
+
+    private void RefreshCustomPanel()
+    {
+        CustomThemePanel.Visibility = SelectedSessionTheme() == TerminalThemeMode.Custom
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+    }
+
+    private void LoadCustomTheme(CustomSessionTheme theme)
+    {
+        CustomBackgroundBox.Text = theme.Background;
+        CustomForegroundBox.Text = theme.Foreground;
+        CustomCursorBox.Text = theme.Cursor;
+        CustomSelectionBox.Text = theme.SelectionBackground;
+        CustomBlackBox.Text = theme.Black;
+        CustomRedBox.Text = theme.Red;
+        CustomGreenBox.Text = theme.Green;
+        CustomYellowBox.Text = theme.Yellow;
+        CustomBlueBox.Text = theme.Blue;
+        CustomMagentaBox.Text = theme.Magenta;
+        CustomCyanBox.Text = theme.Cyan;
+        CustomWhiteBox.Text = theme.White;
+        CustomBrightBlackBox.Text = theme.BrightBlack;
+        CustomBrightRedBox.Text = theme.BrightRed;
+        CustomBrightGreenBox.Text = theme.BrightGreen;
+        CustomBrightYellowBox.Text = theme.BrightYellow;
+        CustomBrightBlueBox.Text = theme.BrightBlue;
+        CustomBrightMagentaBox.Text = theme.BrightMagenta;
+        CustomBrightCyanBox.Text = theme.BrightCyan;
+        CustomBrightWhiteBox.Text = theme.BrightWhite;
+        SelectCombo(CustomFontCombo, theme.FontFamily);
+        SelectCombo(CustomFontSizeCombo, ((int)theme.FontSize).ToString());
+    }
+
+    private CustomSessionTheme ReadCustomTheme()
+    {
+        var theme = (AppSettings.Current.CustomSession ?? new CustomSessionTheme()).Clone();
+        theme.Background = ReadHex(CustomBackgroundBox.Text, theme.Background);
+        theme.Foreground = ReadHex(CustomForegroundBox.Text, theme.Foreground);
+        theme.Cursor = ReadHex(CustomCursorBox.Text, theme.Cursor);
+        theme.CursorAccent = theme.Background;
+        theme.SelectionBackground = ReadHex(CustomSelectionBox.Text, theme.SelectionBackground);
+        theme.Black = ReadHex(CustomBlackBox.Text, theme.Black);
+        theme.Red = ReadHex(CustomRedBox.Text, theme.Red);
+        theme.Green = ReadHex(CustomGreenBox.Text, theme.Green);
+        theme.Yellow = ReadHex(CustomYellowBox.Text, theme.Yellow);
+        theme.Blue = ReadHex(CustomBlueBox.Text, theme.Blue);
+        theme.Magenta = ReadHex(CustomMagentaBox.Text, theme.Magenta);
+        theme.Cyan = ReadHex(CustomCyanBox.Text, theme.Cyan);
+        theme.White = ReadHex(CustomWhiteBox.Text, theme.White);
+        theme.BrightBlack = ReadHex(CustomBrightBlackBox.Text, theme.BrightBlack);
+        theme.BrightRed = ReadHex(CustomBrightRedBox.Text, theme.BrightRed);
+        theme.BrightGreen = ReadHex(CustomBrightGreenBox.Text, theme.BrightGreen);
+        theme.BrightYellow = ReadHex(CustomBrightYellowBox.Text, theme.BrightYellow);
+        theme.BrightBlue = ReadHex(CustomBrightBlueBox.Text, theme.BrightBlue);
+        theme.BrightMagenta = ReadHex(CustomBrightMagentaBox.Text, theme.BrightMagenta);
+        theme.BrightCyan = ReadHex(CustomBrightCyanBox.Text, theme.BrightCyan);
+        theme.BrightWhite = ReadHex(CustomBrightWhiteBox.Text, theme.BrightWhite);
+        theme.FontFamily = CustomFontCombo.SelectedItem is ComboBoxItem { Tag: string font } ? font : theme.FontFamily;
+        theme.FontSize = CustomFontSizeCombo.SelectedItem is ComboBoxItem { Tag: string size } && double.TryParse(size, out var parsed)
+            ? parsed
+            : theme.FontSize;
+        return theme;
+    }
+
+    private void CustomTheme_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        if (SelectedSessionTheme() != TerminalThemeMode.Custom) return;
+        TerminalTheme.PreviewCustom(ReadCustomTheme());
+        RefreshTerminalPreview();
+    }
+
+    private void PickBackground_Click(object sender, RoutedEventArgs e) => PickColor(CustomBackgroundBox);
+
+    private void PickForeground_Click(object sender, RoutedEventArgs e) => PickColor(CustomForegroundBox);
+
+    private void PickColor(TextBox box)
+    {
+        var dialog = new System.Windows.Forms.ColorDialog { FullOpen = true };
+        if (CustomSessionTheme.TryNormalize(box.Text, out var hex))
+        {
+            var color = (Color)ColorConverter.ConvertFromString(hex)!;
+            dialog.Color = System.Drawing.Color.FromArgb(color.R, color.G, color.B);
+        }
+        if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
+        box.Text = $"#{dialog.Color.R:X2}{dialog.Color.G:X2}{dialog.Color.B:X2}";
+    }
+
+    private static string ReadHex(string? text, string fallback) =>
+        CustomSessionTheme.TryNormalize(text, out var hex) ? hex : fallback;
+
+    private static void SelectCombo(ComboBox combo, string tag)
+    {
+        foreach (ComboBoxItem item in combo.Items)
+        {
+            if (string.Equals(item.Tag as string, tag, StringComparison.OrdinalIgnoreCase))
+            {
+                combo.SelectedItem = item;
+                return;
+            }
+        }
+        combo.SelectedIndex = 0;
     }
 
     private void LanguageCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)

@@ -186,12 +186,15 @@ internal partial class SessionPaneView : UserControl
         StartSurface.Background = background;
         Terminal.DefaultBackgroundColor = drawing;
         ApplyStartText(StartSurface, palette);
+        CommandBox.FontFamily = new FontFamily(palette.FontFamily);
+        CommandBox.FontSize = palette.FontSize;
     }
 
     private static void ApplyStartText(DependencyObject root, TerminalPalette palette)
     {
         var text = new SolidColorBrush(palette.ForegroundColor);
         var muted = new SolidColorBrush((Color)ColorConverter.ConvertFromString(palette.BrightBlack)!);
+        var font = new FontFamily(palette.FontFamily);
         var count = VisualTreeHelper.GetChildrenCount(root);
         for (var i = 0; i < count; i++)
         {
@@ -199,6 +202,7 @@ internal partial class SessionPaneView : UserControl
             if (child is TextBlock block)
             {
                 block.Foreground = block.FontSize <= 13 ? muted : text;
+                block.FontFamily = font;
             }
             ApplyStartText(child, palette);
         }

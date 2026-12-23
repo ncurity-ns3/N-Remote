@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="설정"
-        Width="560" Height="720"
+        Width="580" Height="780"
         MinWidth="480" MinHeight="460"
         ResizeMode="CanResize"
         WindowStartupLocation="CenterOwner"
@@ -47,11 +47,108 @@
               <ComboBoxItem Content="밝게" Tag="Light" />
               <ComboBoxItem Content="어둡게" Tag="Dark" />
               <ComboBoxItem Content="SJSONG Black" Tag="SjongBlack" />
+              <ComboBoxItem Content="사용자 지정" Tag="Custom" />
             </ComboBox>
             <TextBlock x:Name="TerminalThemeName" Margin="0,0,0,8" Foreground="{DynamicResource UiTextBrush}" AutomationProperties.Name="터미널 테마 이름" />
             <Border x:Name="TerminalPreviewBorder" CornerRadius="6" Padding="12" Height="72">
               <TextBlock x:Name="TerminalPreviewText" Text="ncurity@local:~$ theme" FontFamily="Cascadia Mono, Consolas, Malgun Gothic" VerticalAlignment="Center" AutomationProperties.Name="터미널 테마 미리보기" />
             </Border>
+            <StackPanel x:Name="CustomThemePanel" Margin="0,12,0,0" Visibility="Collapsed" AutomationProperties.Name="사용자 지정 세션 테마">
+              <TextBlock Text="사용자 지정 세션 테마" FontWeight="SemiBold" Foreground="{DynamicResource UiTextBrush}" Margin="0,0,0,8" />
+              <TextBlock Text="배경색과 글꼴, 터미널 색을 고친 뒤 저장하십시오. 앱 테마는 바뀌지 않습니다."
+                         TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{DynamicResource UiMutedBrush}" />
+              <Grid Margin="0,0,0,8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="88" />
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="36" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Text="배경색" VerticalAlignment="Center" Foreground="{DynamicResource UiTextBrush}" />
+                <TextBox x:Name="CustomBackgroundBox" Grid.Row="0" Grid.Column="1" Margin="0,0,8,6" TextChanged="CustomTheme_Changed" AutomationProperties.Name="사용자 지정 배경색" />
+                <Button Grid.Row="0" Grid.Column="2" Content="..." Click="PickBackground_Click" Margin="0,0,0,6" AutomationProperties.Name="배경색 고르기" />
+                <TextBlock Grid.Row="1" Text="글꼴" VerticalAlignment="Center" Foreground="{DynamicResource UiTextBrush}" />
+                <ComboBox x:Name="CustomFontCombo" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,0,0,6" SelectionChanged="CustomTheme_Changed" AutomationProperties.Name="사용자 지정 글꼴">
+                  <ComboBoxItem Content="Cascadia Mono" Tag="Cascadia Mono" />
+                  <ComboBoxItem Content="Consolas" Tag="Consolas" />
+                  <ComboBoxItem Content="Malgun Gothic" Tag="Malgun Gothic" />
+                  <ComboBoxItem Content="Courier New" Tag="Courier New" />
+                  <ComboBoxItem Content="D2Coding" Tag="D2Coding" />
+                </ComboBox>
+                <TextBlock Grid.Row="2" Text="글자 크기" VerticalAlignment="Center" Foreground="{DynamicResource UiTextBrush}" />
+                <ComboBox x:Name="CustomFontSizeCombo" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,0,0,6" SelectionChanged="CustomTheme_Changed" AutomationProperties.Name="사용자 지정 글자 크기">
+                  <ComboBoxItem Content="12" Tag="12" />
+                  <ComboBoxItem Content="14" Tag="14" />
+                  <ComboBoxItem Content="16" Tag="16" />
+                  <ComboBoxItem Content="18" Tag="18" />
+                </ComboBox>
+                <TextBlock Grid.Row="3" Text="글자색" VerticalAlignment="Center" Foreground="{DynamicResource UiTextBrush}" />
+                <TextBox x:Name="CustomForegroundBox" Grid.Row="3" Grid.Column="1" Margin="0,0,8,0" TextChanged="CustomTheme_Changed" AutomationProperties.Name="사용자 지정 글자색" />
+                <Button Grid.Row="3" Grid.Column="2" Content="..." Click="PickForeground_Click" AutomationProperties.Name="글자색 고르기" />
+              </Grid>
+              <Expander Header="터미널 색" AutomationProperties.Name="사용자 지정 터미널 색">
+                <Grid Margin="0,8,0,0">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="88" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="88" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                  </Grid.RowDefinitions>
+                  <TextBlock Grid.Row="0" Text="커서" VerticalAlignment="Center" />
+                  <TextBox x:Name="CustomCursorBox" Grid.Row="0" Grid.Column="1" Margin="0,0,8,6" TextChanged="CustomTheme_Changed" AutomationProperties.Name="사용자 지정 커서색" />
+                  <TextBlock Grid.Row="0" Grid.Column="2" Text="선택" VerticalAlignment="Center" />
+                  <TextBox x:Name="CustomSelectionBox" Grid.Row="0" Grid.Column="3" Margin="0,0,0,6" TextChanged="CustomTheme_Changed" AutomationProperties.Name="사용자 지정 선택색" />
+                  <TextBlock Grid.Row="1" Text="검정" VerticalAlignment="Center" />
+                  <TextBox x:Name="CustomBlackBox" Grid.Row="1" Grid.Column="1" Margin="0,0,8,6" TextChanged="CustomTheme_Changed" AutomationProperties.Name="사용자 지정 검정" />
+                  <TextBlock Grid.Row="1" Grid.Column="2" Text="빨강" VerticalAlignment="Center" />
+                  <TextBox x:Name="CustomRedBox" Grid.Row="1" Grid.Column="3" Margin="0,0,0,6" TextChanged="CustomTheme_Changed" AutomationProperties.Name="사용자 지정 빨강" />
+                  <TextBlock Grid.Row="2" Text="초록" VerticalAlignment="Center" />
+                  <TextBox x:Name="CustomGreenBox" Grid.Row="2" Grid.Column="1" Margin="0,0,8,6" TextChanged="CustomTheme_Changed" AutomationProperties.Name="사용자 지정 초록" />
+                  <TextBlock Grid.Row="2" Grid.Column="2" Text="노랑" VerticalAlignment="Center" />
+                  <TextBox x:Name="CustomYellowBox" Grid.Row="2" Grid.Column="3" Margin="0,0,0,6" TextChanged="CustomTheme_Changed" AutomationProperties.Name="사용자 지정 노랑" />
+                  <TextBlock Grid.Row="3" Text="파랑" VerticalAlignment="Center" />
+                  <TextBox x:Name="CustomBlueBox" Grid.Row="3" Grid.Column="1" Margin="0,0,8,6" TextChanged="CustomTheme_Changed" AutomationProperties.Name="사용자 지정 파랑" />
+                  <TextBlock Grid.Row="3" Grid.Column="2" Text="자홍" VerticalAlignment="Center" />
+                  <TextBox x:Name="CustomMagentaBox" Grid.Row="3" Grid.Column="3" Margin="0,0,0,6" TextChanged="CustomTheme_Changed" AutomationProperties.Name="사용자 지정 자홍" />
+                  <TextBlock Grid.Row="4" Text="청록" VerticalAlignment="Center" />
+                  <TextBox x:Name="CustomCyanBox" Grid.Row="4" Grid.Column="1" Margin="0,0,8,6" TextChanged="CustomTheme_Changed" AutomationProperties.Name="사용자 지정 청록" />
+                  <TextBlock Grid.Row="4" Grid.Column="2" Text="흰색" VerticalAlignment="Center" />
+                  <TextBox x:Name="CustomWhiteBox" Grid.Row="4" Grid.Column="3" Margin="0,0,0,6" TextChanged="CustomTheme_Changed" AutomationProperties.Name="사용자 지정 흰색" />
+                  <TextBlock Grid.Row="5" Text="밝은 검정" VerticalAlignment="Center" />
+                  <TextBox x:Name="CustomBrightBlackBox" Grid.Row="5" Grid.Column="1" Margin="0,0,8,6" TextChanged="CustomTheme_Changed" AutomationProperties.Name="사용자 지정 밝은 검정" />
+                  <TextBlock Grid.Row="5" Grid.Column="2" Text="밝은 빨강" VerticalAlignment="Center" />
+                  <TextBox x:Name="CustomBrightRedBox" Grid.Row="5" Grid.Column="3" Margin="0,0,0,6" TextChanged="CustomTheme_Changed" AutomationProperties.Name="사용자 지정 밝은 빨강" />
+                  <TextBlock Grid.Row="6" Text="밝은 초록" VerticalAlignment="Center" />
+                  <TextBox x:Name="CustomBrightGreenBox" Grid.Row="6" Grid.Column="1" Margin="0,0,8,6" TextChanged="CustomTheme_Changed" AutomationProperties.Name="사용자 지정 밝은 초록" />
+                  <TextBlock Grid.Row="6" Grid.Column="2" Text="밝은 노랑" VerticalAlignment="Center" />
+                  <TextBox x:Name="CustomBrightYellowBox" Grid.Row="6" Grid.Column="3" Margin="0,0,0,6" TextChanged="CustomTheme_Changed" AutomationProperties.Name="사용자 지정 밝은 노랑" />
+                  <TextBlock Grid.Row="7" Text="밝은 파랑" VerticalAlignment="Center" />
+                  <TextBox x:Name="CustomBrightBlueBox" Grid.Row="7" Grid.Column="1" Margin="0,0,8,6" TextChanged="CustomTheme_Changed" AutomationProperties.Name="사용자 지정 밝은 파랑" />
+                  <TextBlock Grid.Row="7" Grid.Column="2" Text="밝은 자홍" VerticalAlignment="Center" />
+                  <TextBox x:Name="CustomBrightMagentaBox" Grid.Row="7" Grid.Column="3" Margin="0,0,0,6" TextChanged="CustomTheme_Changed" AutomationProperties.Name="사용자 지정 밝은 자홍" />
+                  <TextBlock Grid.Row="8" Text="밝은 청록" VerticalAlignment="Center" />
+                  <TextBox x:Name="CustomBrightCyanBox" Grid.Row="8" Grid.Column="1" Margin="0,0,8,0" TextChanged="CustomTheme_Changed" AutomationProperties.Name="사용자 지정 밝은 청록" />
+                  <TextBlock Grid.Row="8" Grid.Column="2" Text="밝은 흰색" VerticalAlignment="Center" />
+                  <TextBox x:Name="CustomBrightWhiteBox" Grid.Row="8" Grid.Column="3" TextChanged="CustomTheme_Changed" AutomationProperties.Name="사용자 지정 밝은 흰색" />
+                </Grid>
+              </Expander>
+            </StackPanel>
           </StackPanel>
         </Border>
 

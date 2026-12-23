@@ -85,6 +85,7 @@
             <ComboBoxItem Content="밝게" Tag="Light" />
             <ComboBoxItem Content="어둡게" Tag="Dark" />
             <ComboBoxItem Content="SJSONG Black" Tag="SjongBlack" />
+            <ComboBoxItem Content="사용자 지정" Tag="Custom" />
           </ComboBox>
         </StackPanel>
 
