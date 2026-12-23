@@ -164,17 +164,32 @@
         </Border>
 
         <TextBlock Text="하이라이트" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource UiTextBrush}" Margin="0,16,0,6" AutomationProperties.Name="하이라이트" />
-        <TextBlock Text="미리 정의된 하이라이트는 그대로 둡니다. 사용자 지정 규칙은 키워드, 색, 사용 여부, 정규식, 대소문자를 만들고 고치고 지울 수 있습니다. 바꾼 내용은 저장을 눌러야 유지됩니다."
+        <TextBlock Text="미리 정의된 하이라이트는 그대로 둡니다. 규칙을 복제하면 사용자 지정 규칙으로 복사되어 고칠 수 있습니다. 사용자 지정 규칙은 키워드, 색, 사용 여부, 정규식, 대소문자를 만들고 고치고 지울 수 있습니다. 바꾼 내용은 저장을 눌러야 유지됩니다."
                    TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{DynamicResource UiMutedBrush}" />
         <Border Background="{DynamicResource UiPanelBrush}" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,8">
           <StackPanel>
             <TextBlock Text="사용 프로필" FontWeight="SemiBold" Foreground="{DynamicResource UiTextBrush}" />
             <ComboBox x:Name="HighlightProfileCombo" Margin="0,8,0,8" SelectionChanged="HighlightProfileCombo_SelectionChanged" AutomationProperties.Name="하이라이트 프로필 선택" />
             <TextBlock x:Name="HighlightSummaryText" Foreground="{DynamicResource UiTextBrush}" TextWrapping="Wrap" AutomationProperties.Name="하이라이트 요약" />
-            <ListBox x:Name="HighlightRuleList" Height="140" Margin="0,8,0,8" AutomationProperties.Name="하이라이트 규칙 목록" />
+            <ListBox x:Name="HighlightRuleList" Height="168" Margin="0,8,0,8" AutomationProperties.Name="하이라이트 규칙 목록">
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <DockPanel>
+                    <Border Width="22" Height="22" CornerRadius="4" Margin="0,0,8,0"
+                            Background="{Binding Swatch}"
+                            BorderBrush="{DynamicResource UiBorderBrush}"
+                            BorderThickness="1"
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="하이라이트 색" />
+                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" Foreground="{DynamicResource UiTextBrush}" />
+                  </DockPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
             <StackPanel Orientation="Horizontal">
               <Button x:Name="AddHighlightRuleButton" Content="규칙 추가" Click="AddHighlightRule_Click" AutomationProperties.Name="하이라이트 규칙 추가" />
               <Button x:Name="EditHighlightRuleButton" Content="규칙 편집" Click="EditHighlightRule_Click" AutomationProperties.Name="하이라이트 규칙 편집" />
+              <Button x:Name="DuplicateHighlightRuleButton" Content="규칙 복제" Click="DuplicateHighlightRule_Click" AutomationProperties.Name="하이라이트 규칙 복제" />
               <Button x:Name="DeleteHighlightRuleButton" Content="규칙 삭제" Click="DeleteHighlightRule_Click" Margin="0" AutomationProperties.Name="하이라이트 규칙 삭제" />
             </StackPanel>
           </StackPanel>

@@ -12,6 +12,8 @@ public sealed class SshConnectRequest
     public bool AcceptUnknownHostKey { get; init; }
     public Func<KeyboardInteractiveChallenge, Task<IReadOnlyList<string>?>>? AskKeyboardInteractive { get; init; }
     public Func<Task<string?>>? AskPassword { get; init; }
+    public Func<Task<string?>>? AskPassphrase { get; init; }
+    public string? Passphrase { get; init; }
 }
 
 public sealed class SshShellConnection : IAsyncDisposable
@@ -96,7 +98,7 @@ public sealed class SshShellConnection : IAsyncDisposable
             case SessionAuthMethod.PublicKey:
                 if (string.IsNullOrWhiteSpace(session.PrivateKeyPath))
                     throw new InvalidOperationException("Public-key session has no private key path.");
-                credentials.Add(new PrivateKeyCredential(session.PrivateKeyPath));
+                credentials.Add(CreatePrivateKeyCredential(request));
                 break;
             case SessionAuthMethod.SshAgent:
                 credentials.Add(new SshAgentCredentials());
@@ -113,6 +115,19 @@ public sealed class SshShellConnection : IAsyncDisposable
                 break;
         }
         return credentials;
+    }
+
+    private static PrivateKeyCredential CreatePrivateKeyCredential(SshConnectRequest request)
+    {
+        var path = request.Session.PrivateKeyPath!;
+        if (!string.IsNullOrEmpty(request.Passphrase))
+            return new PrivateKeyCredential(path, request.Passphrase);
+
+        return new PrivateKeyCredential(path, () =>
+        {
+            if (request.AskPassphrase is null) return null;
+            return request.AskPassphrase().GetAwaiter().GetResult();
+        });
     }
 
     private static KeyboardInteractiveCredential CreateKeyboardInteractiveCredential(SshConnectRequest request)

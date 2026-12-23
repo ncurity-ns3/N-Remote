@@ -139,6 +139,16 @@ public sealed class HighlightEngine
         return RelativeLuminance(bg) > 0.55 ? Darken(fg) : Lighten(fg);
     }
 
+    public static string? VisibleBackground(string? ruleBackground, string highlightColor, string terminalBackground)
+    {
+        if (!string.IsNullOrWhiteSpace(ruleBackground)) return ruleBackground;
+        if (!TryHexColor(terminalBackground, out var bg) || RelativeLuminance(bg) <= 0.55)
+            return null;
+        if (!TryHexColor(highlightColor, out var color))
+            color = "#55FFFF";
+        return SoftBlock(color);
+    }
+
     private static string? ResolveBackground(HighlightRule rule, string[] palette)
     {
         if (rule.TermBackColor == "1") return null;
@@ -180,6 +190,17 @@ public sealed class HighlightEngine
         var r = Math.Min(255, Convert.ToInt32(hex.Substring(1, 2), 16) + 90);
         var g = Math.Min(255, Convert.ToInt32(hex.Substring(3, 2), 16) + 90);
         var b = Math.Min(255, Convert.ToInt32(hex.Substring(5, 2), 16) + 90);
+        return $"#{r:X2}{g:X2}{b:X2}";
+    }
+
+    private static string SoftBlock(string hex)
+    {
+        var r = Convert.ToInt32(hex.Substring(1, 2), 16);
+        var g = Convert.ToInt32(hex.Substring(3, 2), 16);
+        var b = Convert.ToInt32(hex.Substring(5, 2), 16);
+        r = (r * 45 + 255 * 55) / 100;
+        g = (g * 45 + 255 * 55) / 100;
+        b = (b * 45 + 210 * 55) / 100;
         return $"#{r:X2}{g:X2}{b:X2}";
     }
 

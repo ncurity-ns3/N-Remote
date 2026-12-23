@@ -170,9 +170,7 @@
           <Button Style="{StaticResource ToolbarIconButton}" Click="RdpQuickConnect_Click" ToolTip="RDP 새 연결" AutomationProperties.Name="RDP">
             <Path Data="{StaticResource ToolbarIconRdp}" Style="{StaticResource ToolbarFillIcon}" />
           </Button>
-          <Button x:Name="BroadcastButton" Style="{StaticResource ToolbarIconButton}" Click="BroadcastMenu_Click" ToolTip="모든 세션으로 보내기 (Ctrl+K)" AutomationProperties.Name="모든 세션으로 보내기">
-            <Path Data="{StaticResource ToolbarIconBroadcast}" Style="{StaticResource ToolbarFillIcon}" />
-          </Button>
+          <Button x:Name="BroadcastButton" Style="{StaticResource ToolbarBroadcastButton}" Click="BroadcastMenu_Click" Content="모든 세션으로 보내기" ToolTip="모든 세션으로 보내기 켜기 또는 끄기 (Ctrl+K)" AutomationProperties.Name="모든 세션으로 보내기" />
           <Border Width="1" Background="{DynamicResource UiBorderBrush}" Margin="8,6,10,6" />
           <Button Style="{StaticResource ToolbarIconButton}" Click="SettingsMenu_Click" ToolTip="옵션" AutomationProperties.Name="옵션">
             <Path Data="{StaticResource ToolbarIconSettings}" Style="{StaticResource ToolbarFillIcon}" />
@@ -185,12 +183,12 @@
       <TextBlock x:Name="StatusText" AutomationProperties.Name="상태" Text="시작 시 자동 연결하지 않습니다." Foreground="{DynamicResource UiMutedBrush}" FontSize="12" />
     </Border>
 
-    <Border x:Name="BroadcastBar" DockPanel.Dock="Bottom" Visibility="Collapsed" Background="{DynamicResource UiElevatedBrush}" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="0,1,0,0" Padding="14,10" AutomationProperties.Name="모든 세션으로 보내기 막대">
+    <Border x:Name="BroadcastBar" DockPanel.Dock="Bottom" Visibility="Collapsed" Background="#F5C518" BorderBrush="#8A6A00" BorderThickness="0,2,0,0" Padding="14,10" AutomationProperties.Name="모든 세션으로 보내기 막대">
       <DockPanel>
-        <Button DockPanel.Dock="Right" Content="끄기" Click="BroadcastOff_Click" AutomationProperties.Name="모든 세션으로 보내기 끄기" />
+        <Button DockPanel.Dock="Right" Content="끄기" Click="BroadcastOff_Click" Background="#1A1400" Foreground="#FFF8DC" BorderBrush="#1A1400" AutomationProperties.Name="모든 세션으로 보내기 끄기" />
         <StackPanel>
-          <TextBlock Text="모든 세션으로 보내기" FontWeight="SemiBold" Foreground="{DynamicResource UiTextBrush}" />
-          <TextBlock x:Name="BroadcastTargetsText" Text="보낼 연결된 SSH 세션 없음" Margin="0,4,0,0" Foreground="{DynamicResource UiTextBrush}" TextWrapping="Wrap" AutomationProperties.Name="모든 세션으로 보내기 대상" />
+          <TextBlock Text="모든 세션으로 보내기 켜짐" FontWeight="Bold" FontSize="14" Foreground="#1A1400" />
+          <TextBlock x:Name="BroadcastTargetsText" Text="보낼 연결된 SSH 세션 없음" Margin="0,4,0,0" FontWeight="SemiBold" Foreground="#1A1400" TextWrapping="Wrap" AutomationProperties.Name="모든 세션으로 보내기 대상" />
         </StackPanel>
       </DockPanel>
     </Border>

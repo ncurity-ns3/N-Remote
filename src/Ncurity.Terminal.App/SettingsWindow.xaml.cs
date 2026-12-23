@@ -21,6 +21,7 @@ public partial class SettingsWindow : Window
     private readonly string _originalHighlightId;
     private readonly List<HighlightRule> _userRules = [];
     private bool _editingUserRules;
+    private string _highlightColors = "";
 
     public SettingsWindow(SqliteTerminalStore? store = null)
     {
@@ -400,15 +401,19 @@ public partial class SettingsWindow : Window
         if (_editingUserRules)
         {
             HighlightSummaryText.Text = "사용자 지정  규칙 " + _userRules.Count + "개";
-            HighlightRuleList.ItemsSource = _userRules.Select(HighlightRuleRow.From).ToList();
+            _highlightColors = "";
+            HighlightRuleList.ItemsSource = _userRules.Select(rule => HighlightRuleRow.From(rule, "")).ToList();
             SetHighlightButtons(true);
+            DuplicateHighlightRuleButton.IsEnabled = _userRules.Count > 0;
             return;
         }
 
         var profile = _store.LoadHighlightProfile(choice.Id);
+        _highlightColors = profile.Colors;
         HighlightSummaryText.Text = profile.Name + "  규칙 " + profile.Rules.Count + "개  미리 정의된 하이라이트";
-        HighlightRuleList.ItemsSource = profile.Rules.Select(HighlightRuleRow.From).ToList();
+        HighlightRuleList.ItemsSource = profile.Rules.Select(rule => HighlightRuleRow.From(rule, profile.Colors)).ToList();
         SetHighlightButtons(false);
+        DuplicateHighlightRuleButton.IsEnabled = profile.Rules.Count > 0;
     }
 
     private void SetHighlightButtons(bool enabled)
@@ -416,6 +421,7 @@ public partial class SettingsWindow : Window
         AddHighlightRuleButton.IsEnabled = enabled;
         EditHighlightRuleButton.IsEnabled = enabled;
         DeleteHighlightRuleButton.IsEnabled = enabled;
+        DuplicateHighlightRuleButton.IsEnabled = enabled;
     }
 
     private void AddHighlightRule_Click(object sender, RoutedEventArgs e)
@@ -439,6 +445,49 @@ public partial class SettingsWindow : Window
         if (index >= 0) _userRules[index] = dialog.Rule;
         ShowHighlightSelection();
     }
+
+    private void DuplicateHighlightRule_Click(object sender, RoutedEventArgs e)
+    {
+        var source = SelectedHighlightRule();
+        if (source is null) return;
+        var copy = CloneRule(source, _userRules.Count + 1, _highlightColors);
+        _userRules.Add(copy);
+        var userChoice = HighlightProfileCombo.Items.OfType<HighlightProfileChoice>()
+            .FirstOrDefault(item => item.Id == HighlightProfiles.UserProfileId);
+        if (userChoice is not null)
+            HighlightProfileCombo.SelectedItem = userChoice;
+        else
+            ShowHighlightSelection();
+        HighlightRuleList.SelectedItem = HighlightRuleList.Items.OfType<HighlightRuleRow>()
+            .FirstOrDefault(row => row.Number == copy.Number);
+    }
+
+    private HighlightRule? SelectedHighlightRule()
+    {
+        if (HighlightRuleList.SelectedItem is not HighlightRuleRow row) return null;
+        if (_editingUserRules)
+            return _userRules.FirstOrDefault(rule => rule.Number == row.Number);
+        if (_store is null || HighlightProfileCombo.SelectedItem is not HighlightProfileChoice choice)
+            return null;
+        return _store.LoadHighlightProfile(choice.Id).Rules.FirstOrDefault(rule => rule.Number == row.Number);
+    }
+
+    private static HighlightRule CloneRule(HighlightRule rule, int number, string colors) => new()
+    {
+        Number = number,
+        Keyword = rule.Keyword,
+        Description = rule.Description,
+        Enable = rule.Enable,
+        UseRegex = rule.UseRegex,
+        CaseSens = rule.CaseSens,
+        TermBackColor = rule.TermBackColor,
+        TextColorIndex = HighlightEngine.ResolveColor(rule.TextColorIndex, colors),
+        BackColorIndex = rule.BackColorIndex,
+        Bold = rule.Bold,
+        Italic = rule.Italic,
+        Underline = rule.Underline,
+        Strikeout = rule.Strikeout
+    };
 
     private void DeleteHighlightRule_Click(object sender, RoutedEventArgs e)
     {
@@ -486,18 +535,26 @@ public partial class SettingsWindow : Window
     {
         public int Number { get; init; }
         public string Title { get; init; } = "";
+        public Brush Swatch { get; init; } = Brushes.Transparent;
         public override string ToString() => Title;
 
-        public static HighlightRuleRow From(HighlightRule rule)
+        public static HighlightRuleRow From(HighlightRule rule, string colors)
         {
-            var color = HighlightEngine.ResolveColor(rule.TextColorIndex, "");
+            var color = HighlightEngine.ResolveColor(rule.TextColorIndex, colors);
             var flags = (rule.Enable == "1" ? "사용" : "끔") +
                         (rule.UseRegex == "1" ? "  정규식" : "") +
                         (rule.CaseSens == "1" ? "  대소문자" : "");
+            var brush = Brushes.Transparent;
+            if (HighlightEngine.TryHexColor(color, out var hex))
+            {
+                brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)!);
+                brush.Freeze();
+            }
             return new HighlightRuleRow
             {
                 Number = rule.Number,
-                Title = rule.Number + "  " + rule.Keyword + "  " + color + "  " + flags
+                Title = rule.Number + "  " + rule.Keyword + "  " + color + "  " + flags,
+                Swatch = brush
             };
         }
     }

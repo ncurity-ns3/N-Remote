@@ -86,4 +86,34 @@ public sealed class SftpSession : IAsyncDisposable
             return trimmed[..2] + "\\";
         return trimmed[..idx];
     }
+
+    public static string LeafName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return name;
+        var trimmed = name.TrimEnd('/', '\\');
+        var slash = Math.Max(trimmed.LastIndexOf('/'), trimmed.LastIndexOf('\\'));
+        return slash >= 0 ? trimmed[(slash + 1)..] : trimmed;
+    }
+
+    public static IReadOnlyList<(string Label, string Path)> Segments(string path)
+    {
+        var result = new List<(string Label, string Path)>();
+        if (string.IsNullOrWhiteSpace(path) || path == ".")
+        {
+            result.Add(("/", "/"));
+            return result;
+        }
+
+        var normalized = path.Replace('\\', '/');
+        if (!normalized.StartsWith('/')) normalized = "/" + normalized.TrimStart('/');
+        result.Add(("/", "/"));
+        var parts = normalized.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var current = "";
+        foreach (var part in parts)
+        {
+            current += "/" + part;
+            result.Add((part, current));
+        }
+        return result;
+    }
 }

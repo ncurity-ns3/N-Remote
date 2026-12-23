@@ -17,7 +17,8 @@
     <Setter Property="Stroke" Value="{DynamicResource UiMutedBrush}" />
   </Style>
   <Style x:Key="TabBarStrokeIcon" TargetType="Path" BasedOn="{StaticResource StrokeIcon}">
-    <Setter Property="Stroke" Value="{DynamicResource TabBarTextBrush}" />
+    <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+    <Setter Property="StrokeThickness" Value="2" />
   </Style>
   <Style x:Key="ToolbarFillIcon" TargetType="Path">
     <Setter Property="Stretch" Value="Uniform" />

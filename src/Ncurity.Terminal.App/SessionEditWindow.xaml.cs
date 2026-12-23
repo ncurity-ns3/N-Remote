@@ -268,6 +268,26 @@ public partial class SessionEditWindow : Window
         if (dialog.ShowDialog(this) == true) KeyPathBox.Text = dialog.FileName;
     }
 
+    private void ImportKey_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "개인키 가져오기",
+            Filter = "모든 파일|*.*",
+            CheckFileExists = true
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        try
+        {
+            KeyPathBox.Text = PrivateKeyStore.Import(dialog.FileName);
+            ErrorText.Text = "";
+        }
+        catch (Exception ex)
+        {
+            ErrorText.Text = "개인키를 가져오지 못했습니다: " + ex.Message;
+        }
+    }
+
     private void Save_Click(object sender, RoutedEventArgs e)
     {
         ErrorText.Text = "";

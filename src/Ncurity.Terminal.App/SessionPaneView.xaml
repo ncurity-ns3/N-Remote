@@ -36,6 +36,21 @@
         <StackPanel x:Name="TabStrip" Orientation="Horizontal" />
       </DockPanel>
     </Border>
+    <Border x:Name="BroadcastBanner"
+            DockPanel.Dock="Top"
+            Visibility="Collapsed"
+            Background="#F5C518"
+            BorderBrush="#8A6A00"
+            BorderThickness="0,0,0,1"
+            Padding="10,6"
+            AutomationProperties.Name="모든 세션으로 보내기 켜짐">
+      <TextBlock x:Name="BroadcastBannerText"
+                 Text="모든 세션으로 보내기 켜짐"
+                 FontWeight="Bold"
+                 FontSize="13"
+                 Foreground="#1A1400"
+                 AutomationProperties.Name="모든 세션으로 보내기 켜짐" />
+    </Border>
     <Grid>
       <wv2:WebView2 x:Name="Terminal" AutomationProperties.Name="터미널" />
       <ContentControl x:Name="SftpHost" Visibility="Collapsed" AutomationProperties.Name="SFTP 패널" />

@@ -225,65 +225,10 @@ public partial class SftpPane : UserControl
         await RefreshAsync();
     }
 
-    private async Task<string?> PickRemoteFolderAsync(string start)
+    private Task<string?> PickRemoteFolderAsync(string start)
     {
-        var current = start;
-        var dialog = new Window
-        {
-            Title = "원격 폴더 선택",
-            Width = 460,
-            Height = 420,
-            Owner = Window.GetWindow(this),
-            WindowStartupLocation = WindowStartupLocation.CenterOwner
-        };
-        System.Windows.Automation.AutomationProperties.SetName(dialog, "원격 폴더 선택");
-        var pathText = new TextBlock { Margin = new Thickness(12, 12, 12, 6), TextWrapping = TextWrapping.Wrap };
-        var list = new ListBox { Margin = new Thickness(12, 0, 12, 8) };
-        var up = new Button { Content = "위로", Width = 80, Margin = new Thickness(0, 0, 8, 0) };
-        var ok = new Button { Content = "이 폴더 선택", Width = 110, Margin = new Thickness(0, 0, 8, 0), IsDefault = true };
-        var cancel = new Button { Content = "취소", Width = 80, IsCancel = true };
-        string? result = null;
-
-        async Task ReloadAsync()
-        {
-            pathText.Text = current;
-            var entries = await _sftp.ListAsync(current);
-            list.ItemsSource = entries.Where(item => item.IsDirectory).Select(item => item.Name).ToList();
-        }
-
-        up.Click += async (_, _) =>
-        {
-            current = SftpSession.Parent(current);
-            await ReloadAsync();
-        };
-        list.MouseDoubleClick += async (_, _) =>
-        {
-            if (list.SelectedItem is not string name) return;
-            current = SftpSession.Combine(current, name);
-            await ReloadAsync();
-        };
-        ok.Click += (_, _) => { result = current; dialog.DialogResult = true; };
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(12) };
-        buttons.Children.Add(up);
-        buttons.Children.Add(ok);
-        buttons.Children.Add(cancel);
-        var panel = new DockPanel();
-        DockPanel.SetDock(pathText, Dock.Top);
-        DockPanel.SetDock(buttons, Dock.Bottom);
-        panel.Children.Add(pathText);
-        panel.Children.Add(buttons);
-        panel.Children.Add(list);
-        dialog.Content = panel;
-        try
-        {
-            await ReloadAsync();
-        }
-        catch (Exception ex)
-        {
-            StatusText.Text = "원격 폴더를 열지 못했습니다: " + ex.Message;
-            return null;
-        }
-        return dialog.ShowDialog() == true ? result : null;
+        var dialog = new RemoteFolderWindow(_sftp, start) { Owner = Window.GetWindow(this) };
+        return Task.FromResult(dialog.ShowDialog() == true ? dialog.SelectedPath : null);
     }
 
     private async void LocalUp_Click(object sender, RoutedEventArgs e)

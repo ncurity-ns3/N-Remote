@@ -167,6 +167,7 @@ public partial class MainWindow : Window
     {
         var palette = PaletteForPane(pane);
         pane.ApplySessionPalette(palette);
+        pane.SetBroadcastOn(_broadcastOn);
         if (pane.SftpSurface.Content is SftpPane sftp)
             sftp.ApplySessionPalette(palette);
     }
@@ -689,7 +690,7 @@ public partial class MainWindow : Window
         await ConnectSessionAsync(_selectedSession, openSftp: false);
     }
 
-    private async Task ConnectSessionAsync(SessionProfile session, bool openSftp, bool forceNew = false, string? rdpPassword = null)
+    private async Task ConnectSessionAsync(SessionProfile session, bool openSftp, bool forceNew = false, string? password = null)
     {
         var existing = _liveSessions.FirstOrDefault(s => s.Profile.Id == session.Id);
         if (existing is not null && !forceNew)
@@ -710,7 +711,7 @@ public partial class MainWindow : Window
                     StatusText.Text = "SFTP는 SSH 연결 후에 열 수 있습니다.";
                     return;
                 }
-                var pane = new RdpPane(session.Host, session.Port, session.Username, rdpPassword);
+                var pane = new RdpPane(session.Host, session.Port, session.Username, password);
                 var rdpLive = new LiveRdpSession
                 {
                     Id = Guid.NewGuid().ToString("N"),
@@ -764,10 +765,14 @@ public partial class MainWindow : Window
 
             var trusted = _store!.GetKnownHostFingerprint(session.Host, session.Port);
             var savedPassword = AppSettings.Current.PrivacyMode ? null : CredentialVault.TryRead(session.Id);
+            if (string.IsNullOrEmpty(savedPassword) && !string.IsNullOrEmpty(password))
+                savedPassword = password;
+            var savedPassphrase = AppSettings.Current.PrivacyMode ? null : CredentialVault.TryRead(session.Id + ":key");
             var connection = await SshShellConnection.ConnectAsync(new SshConnectRequest
             {
                 Session = session,
                 Password = savedPassword,
+                Passphrase = savedPassphrase,
                 TrustedFingerprintSha256 = trusted,
                 AcceptUnknownHostKey = trusted is null,
                 AskKeyboardInteractive = challenge =>
@@ -778,7 +783,8 @@ public partial class MainWindow : Window
                         return Task.FromResult<IReadOnlyList<string>?>(Array.Empty<string>());
                     return Dispatcher.InvokeAsync(() => KeyboardInteractiveWindow.Ask(this, challenge)).Task;
                 },
-                AskPassword = () => Dispatcher.InvokeAsync(() => PromptPassword(this, session.Id)).Task
+                AskPassword = () => Dispatcher.InvokeAsync(() => PromptPassword(this, session.Id)).Task,
+                AskPassphrase = () => Dispatcher.InvokeAsync(() => PromptPassword(this, session.Id + ":key", "키 암호")).Task
             });
 
             if (trusted is null)
@@ -1114,7 +1120,7 @@ public partial class MainWindow : Window
     {
         var dialog = new QuickConnectWindow(protocol) { Owner = this };
         if (dialog.ShowDialog() != true || dialog.Session is null) return;
-        await ConnectSessionAsync(dialog.Session, openSftp: protocol == SessionProtocol.Sftp, forceNew: true, rdpPassword: dialog.Password);
+        await ConnectSessionAsync(dialog.Session, openSftp: protocol == SessionProtocol.Sftp, forceNew: true, password: dialog.Password);
     }
 
     private void BroadcastMenu_Click(object sender, RoutedEventArgs e)
@@ -1128,6 +1134,7 @@ public partial class MainWindow : Window
         _broadcastOn = true;
         BroadcastBar.Visibility = Visibility.Visible;
         RefreshBroadcastBar();
+        ApplyBroadcastIndicators();
         StatusText.Text = "모든 세션으로 보내기가 켜졌습니다. 한 SSH 터미널에 입력하면 대상 세션에도 전달됩니다.";
         WriteEvidence("broadcast-on.txt", string.Join(Environment.NewLine, BroadcastTargets().Select(t => t.Profile.Name)));
     }
@@ -1138,16 +1145,35 @@ public partial class MainWindow : Window
     {
         _broadcastOn = false;
         BroadcastBar.Visibility = Visibility.Collapsed;
+        ApplyBroadcastIndicators();
         StatusText.Text = "모든 세션으로 보내기를 껐습니다.";
     }
 
     private void RefreshBroadcastBar()
     {
+        ApplyBroadcastIndicators();
         if (!_broadcastOn) return;
         var targets = BroadcastTargets();
         BroadcastTargetsText.Text = targets.Count == 0
             ? "보낼 연결된 SSH 세션 없음"
             : "대상: " + string.Join(", ", targets.Select(t => t.Profile.Name + " (" + FolderName(t.Profile) + ")"));
+    }
+
+    private void ApplyBroadcastIndicators()
+    {
+        foreach (var pane in AllPanes())
+            pane.SetBroadcastOn(_broadcastOn);
+        BroadcastButton.Content = _broadcastOn ? "모든 세션으로 보내기 켜짐" : "모든 세션으로 보내기";
+        BroadcastButton.Background = _broadcastOn
+            ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xF5, 0xC5, 0x18))
+            : (System.Windows.Media.Brush)FindResource("UiElevatedBrush");
+        BroadcastButton.BorderBrush = _broadcastOn
+            ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x8A, 0x6A, 0x00))
+            : (System.Windows.Media.Brush)FindResource("UiBorderBrush");
+        BroadcastButton.Foreground = _broadcastOn
+            ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x1A, 0x14, 0x00))
+            : (System.Windows.Media.Brush)FindResource("UiTextBrush");
+        BroadcastButton.FontWeight = _broadcastOn ? FontWeights.Bold : FontWeights.SemiBold;
     }
 
     private List<ILiveTerminalSession> BroadcastTargets() =>
@@ -1282,7 +1308,7 @@ public partial class MainWindow : Window
                     var spans = _highlightEngine.HighlightVisible(lines[line] ?? "");
                     foreach (var span in spans)
                     {
-                        var background = span.BackgroundHex;
+                        var background = HighlightEngine.VisibleBackground(span.BackgroundHex, span.ColorHex, palette.Background);
                         var against = background ?? palette.Background;
                         var color = HighlightEngine.EnsureContrast(span.ColorHex, against);
                         mapped.Add(new { line, start = span.Start, length = span.Length, color, background });
@@ -1385,11 +1411,11 @@ public partial class MainWindow : Window
         return dialog.ShowDialog() == true ? result : null;
     }
 
-    private static string? PromptPassword(Window owner, string? sessionId = null)
+    private static string? PromptPassword(Window owner, string? sessionId = null, string title = "비밀번호")
     {
         var dialog = new Window
         {
-            Title = "비밀번호",
+            Title = title,
             Width = 380,
             Height = 200,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
@@ -1397,10 +1423,10 @@ public partial class MainWindow : Window
             Background = (System.Windows.Media.Brush)Application.Current.FindResource("UiPanelBrush"),
             ResizeMode = ResizeMode.NoResize
         };
-        System.Windows.Automation.AutomationProperties.SetName(dialog, "비밀번호");
+        System.Windows.Automation.AutomationProperties.SetName(dialog, title);
         var box = new System.Windows.Controls.PasswordBox { Margin = new Thickness(16, 16, 16, 8) };
         PasswordTab.Enable(box);
-        System.Windows.Automation.AutomationProperties.SetName(box, "비밀번호");
+        System.Windows.Automation.AutomationProperties.SetName(box, title);
         var save = new System.Windows.Controls.CheckBox
         {
             Content = "이 세션에 저장",

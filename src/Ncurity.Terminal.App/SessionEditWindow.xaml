@@ -129,9 +129,14 @@
         <StackPanel x:Name="KeyPanel">
           <Label Content="개인키 경로" />
           <DockPanel Margin="0,0,0,8">
+            <Button DockPanel.Dock="Right" Content="가져오기" Click="ImportKey_Click" Margin="8,0,0,0" AutomationProperties.Name="개인키 가져오기" />
             <Button DockPanel.Dock="Right" Content="찾기" Click="BrowseKey_Click" Margin="8,0,0,0" AutomationProperties.Name="개인키 찾기" />
             <TextBox x:Name="KeyPathBox" AutomationProperties.Name="개인키 경로" />
           </DockPanel>
+          <TextBlock x:Name="KeyHint"
+                     Text="키 암호는 연결할 때만 묻습니다. 저장을 고르면 Windows DPAPI로 보관하고, 평문으로 남기지 않습니다."
+                     TextWrapping="Wrap" Foreground="{DynamicResource UiMutedBrush}" Margin="0,0,0,8"
+                     AutomationProperties.Name="개인키 안내" />
         </StackPanel>
 
         <TextBlock x:Name="PasswordHint"

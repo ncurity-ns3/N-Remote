@@ -20,6 +20,7 @@ internal partial class SessionPaneView : UserControl
     private Brush _tabInactiveBackground = Brushes.Transparent;
     private Brush _tabActiveBackground = Brushes.Transparent;
     private Brush _tabText = Brushes.Black;
+    private Brush _tabButtonText = Brushes.Black;
     private Brush _tabBorder = Brushes.Gray;
 
     public SessionPaneView()
@@ -218,11 +219,17 @@ internal partial class SessionPaneView : UserControl
         _tabInactiveBackground = Freeze(Mix(bg, dark ? Colors.White : Colors.Black, dark ? 0.18 : 0.12));
         _tabActiveBackground = Freeze(bg);
         _tabText = Freeze(fg);
+        _tabButtonText = Freeze(ContrastOn(_tabBarBackground is SolidColorBrush bar ? bar.Color : bg));
         _tabBorder = Freeze(Mix(fg, bg, 0.45));
         TabBar.Background = _tabBarBackground;
         TabBar.BorderBrush = _tabBorder;
         ApplyTabBarButtons(TabBar);
         RefreshTabs();
+    }
+
+    public void SetBroadcastOn(bool on)
+    {
+        BroadcastBanner.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void ApplyTabBarButtons(DependencyObject root)
@@ -234,11 +241,19 @@ internal partial class SessionPaneView : UserControl
             if (child is Button button)
             {
                 button.Background = _tabInactiveBackground;
-                button.Foreground = _tabText;
-                button.BorderBrush = _tabBorder;
+                button.Foreground = _tabButtonText;
+                button.BorderBrush = _tabButtonText;
             }
             ApplyTabBarButtons(child);
         }
+    }
+
+    private static Color ContrastOn(Color background)
+    {
+        var luminance = (background.R * 299 + background.G * 587 + background.B * 114) / 1000.0;
+        return luminance >= 150
+            ? Color.FromRgb(0x12, 0x1A, 0x22)
+            : Color.FromRgb(0xF8, 0xFB, 0xFF);
     }
 
     private static SolidColorBrush Freeze(Color color)
@@ -247,6 +262,9 @@ internal partial class SessionPaneView : UserControl
         brush.Freeze();
         return brush;
     }
+
+    private static Brush ContrastBrush(Brush background) =>
+        Freeze(ContrastOn(background is SolidColorBrush solid ? solid.Color : Colors.White));
 
     private static Color Mix(Color from, Color to, double amount)
     {
@@ -339,14 +357,14 @@ internal partial class SessionPaneView : UserControl
                 Style = (Style)FindResource("TabCloseButton"),
                 Visibility = tab.IsActive ? Visibility.Visible : Visibility.Collapsed,
                 ToolTip = "탭 닫기",
-                Foreground = _tabText,
+                Foreground = ContrastBrush(tab.IsActive ? _tabActiveBackground : _tabInactiveBackground),
                 Content = new System.Windows.Shapes.Path
                 {
                     Data = (Geometry)FindResource("IconClose"),
                     Style = (Style)FindResource("StrokeIcon"),
                     Width = 12,
                     Height = 12,
-                    StrokeThickness = 2
+                    StrokeThickness = 2.4
                 }
             };
             System.Windows.Automation.AutomationProperties.SetName(close, "탭 닫기");
