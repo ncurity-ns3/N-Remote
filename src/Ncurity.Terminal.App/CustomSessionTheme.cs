@@ -6,6 +6,7 @@ internal sealed class CustomSessionTheme
 {
     public string Background { get; set; } = "#10243A";
     public string Foreground { get; set; } = "#F4F7FB";
+    public string BoldForeground { get; set; } = "#FFFFFF";
     public string Cursor { get; set; } = "#7DD3C7";
     public string CursorAccent { get; set; } = "#10243A";
     public string SelectionBackground { get; set; } = "#2A4A66";
@@ -35,6 +36,7 @@ internal sealed class CustomSessionTheme
         Name = "사용자 지정",
         Background = Normalize(Background, "#10243A"),
         Foreground = Normalize(Foreground, "#F4F7FB"),
+        BoldForeground = Normalize(BoldForeground, Normalize(Foreground, "#F4F7FB")),
         Cursor = Normalize(Cursor, "#7DD3C7"),
         CursorAccent = Normalize(CursorAccent, Background),
         SelectionBackground = Normalize(SelectionBackground, "#2A4A66"),

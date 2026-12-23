@@ -41,29 +41,49 @@
       <ContentControl x:Name="SftpHost" Visibility="Collapsed" AutomationProperties.Name="SFTP 패널" />
       <ContentControl x:Name="RdpHost" Visibility="Collapsed" AutomationProperties.Name="RDP 패널" />
       <Border x:Name="StartSurface" Background="{DynamicResource TerminalBackgroundBrush}" Padding="28,24">
-        <StackPanel VerticalAlignment="Center" MaxWidth="680" HorizontalAlignment="Left">
+        <StackPanel VerticalAlignment="Center" MinWidth="480" MaxWidth="680" HorizontalAlignment="Left">
           <TextBlock Text="시작" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource TerminalTextBrush}" />
           <TextBlock Text="ssh / sftp / serial / rdp 명령을 입력하십시오. 시작 시 자동 연결하지 않습니다."
                      Margin="0,8,0,16" TextWrapping="Wrap" Foreground="{DynamicResource TerminalMutedBrush}" FontSize="13" />
-          <Border Background="{DynamicResource CommandFieldBrush}"
-                  BorderBrush="{DynamicResource CommandFieldBorderBrush}"
-                  BorderThickness="1"
-                  CornerRadius="12"
-                  Padding="12,4,6,4">
-            <DockPanel>
-              <Button DockPanel.Dock="Right"
-                      Content="실행"
-                      Style="{DynamicResource PrimaryButton}"
-                      Click="RunCommand_Click"
-                      Margin="8,4,0,4"
-                      AutomationProperties.Name="시작 명령 실행" />
-              <TextBlock Text="명령" Foreground="{DynamicResource TerminalMutedBrush}" VerticalAlignment="Center" Margin="2,0,10,0" FontSize="12" />
-              <TextBox x:Name="CommandBox"
-                       Style="{StaticResource CommandTextBox}"
-                       AutomationProperties.Name="시작 명령"
-                       KeyDown="CommandBox_KeyDown" />
-            </DockPanel>
-          </Border>
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Border Grid.Column="0"
+                    Background="{DynamicResource CommandFieldBrush}"
+                    BorderBrush="{DynamicResource CommandFieldBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="12,4"
+                    MinHeight="42"
+                    VerticalAlignment="Center">
+              <DockPanel>
+                <TextBlock x:Name="CommandLabel"
+                           DockPanel.Dock="Left"
+                           Text="명령"
+                           Foreground="#334155"
+                           VerticalAlignment="Center"
+                           Margin="2,0,10,0"
+                           FontSize="12" />
+                <TextBox x:Name="CommandBox"
+                         Style="{StaticResource CommandTextBox}"
+                         MinWidth="0"
+                         VerticalAlignment="Center"
+                         AutomationProperties.Name="시작 명령"
+                         KeyDown="CommandBox_KeyDown" />
+              </DockPanel>
+            </Border>
+            <Button Grid.Column="1"
+                    Content="실행"
+                    Style="{DynamicResource PrimaryButton}"
+                    Click="RunCommand_Click"
+                    Margin="10,0,0,0"
+                    MinWidth="72"
+                    MinHeight="42"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="시작 명령 실행" />
+          </Grid>
           <StackPanel Margin="0,14,0,0">
             <TextBlock Text="예시" FontSize="12" Foreground="{DynamicResource TerminalMutedBrush}" Margin="0,0,0,6" />
             <TextBlock Text="ssh user@host" FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="{DynamicResource TerminalTextBrush}" Margin="0,0,0,3" />

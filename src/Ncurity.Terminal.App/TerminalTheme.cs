@@ -17,6 +17,7 @@ internal sealed class TerminalPalette
     public required string Name { get; init; }
     public required string Background { get; init; }
     public required string Foreground { get; init; }
+    public required string BoldForeground { get; init; }
     public required string Cursor { get; init; }
     public required string CursorAccent { get; init; }
     public required string SelectionBackground { get; init; }
@@ -54,6 +55,7 @@ internal static class TerminalTheme
         Name = "NCURITY Light",
         Background = "#F7F9FA",
         Foreground = "#1B2830",
+        BoldForeground = "#0B1220",
         Cursor = "#0F6E78",
         CursorAccent = "#F7F9FA",
         SelectionBackground = "#C5E0E4",
@@ -80,6 +82,7 @@ internal static class TerminalTheme
         Name = "NCURITY Dark",
         Background = "#0E141B",
         Foreground = "#E8EEF4",
+        BoldForeground = "#F7F9FB",
         Cursor = "#60A5FA",
         CursorAccent = "#0E141B",
         SelectionBackground = "#1B2C44",
@@ -106,6 +109,7 @@ internal static class TerminalTheme
         Name = "SJSONG Black",
         Background = "#000000",
         Foreground = "#00FF00",
+        BoldForeground = "#FFFF00",
         Cursor = "#FFFFFF",
         CursorAccent = "#000000",
         SelectionBackground = "#36342E",

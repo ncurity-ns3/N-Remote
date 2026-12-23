@@ -185,6 +185,7 @@ public partial class MainWindow : Window
         {
             background = palette.Background,
             foreground = palette.Foreground,
+            boldForeground = palette.BoldForeground,
             cursor = palette.Cursor,
             cursorAccent = palette.CursorAccent,
             selectionBackground = palette.SelectionBackground,

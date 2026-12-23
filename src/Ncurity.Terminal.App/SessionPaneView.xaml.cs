@@ -186,25 +186,38 @@ internal partial class SessionPaneView : UserControl
         StartSurface.Background = background;
         Terminal.DefaultBackgroundColor = drawing;
         ApplyStartText(StartSurface, palette);
+        CommandLabel.Foreground = new SolidColorBrush(Color.FromRgb(0x33, 0x41, 0x55));
+        CommandLabel.FontFamily = new FontFamily(palette.FontFamily);
         CommandBox.FontFamily = new FontFamily(palette.FontFamily);
         CommandBox.FontSize = palette.FontSize;
+        CommandBox.Foreground = new SolidColorBrush(Color.FromRgb(0x1B, 0x28, 0x30));
+        CommandBox.CaretBrush = new SolidColorBrush(Color.FromRgb(0x1B, 0x28, 0x30));
     }
 
     private static void ApplyStartText(DependencyObject root, TerminalPalette palette)
     {
         var text = new SolidColorBrush(palette.ForegroundColor);
-        var muted = new SolidColorBrush((Color)ColorConverter.ConvertFromString(palette.BrightBlack)!);
+        var mutedColor = palette.ForegroundColor;
+        mutedColor.A = 210;
+        var muted = new SolidColorBrush(mutedColor);
         var font = new FontFamily(palette.FontFamily);
+        ApplyStartText(root, text, muted, font);
+    }
+
+    private static void ApplyStartText(DependencyObject root, Brush text, Brush muted, FontFamily font)
+    {
         var count = VisualTreeHelper.GetChildrenCount(root);
         for (var i = 0; i < count; i++)
         {
             var child = VisualTreeHelper.GetChild(root, i);
+            if (child is Button) continue;
             if (child is TextBlock block)
             {
-                block.Foreground = block.FontSize <= 13 ? muted : text;
+                if (block.Name != "CommandLabel")
+                    block.Foreground = block.FontSize <= 13 ? muted : text;
                 block.FontFamily = font;
             }
-            ApplyStartText(child, palette);
+            ApplyStartText(child, text, muted, font);
         }
     }
 

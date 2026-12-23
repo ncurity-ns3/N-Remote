@@ -206,6 +206,7 @@ public partial class SettingsWindow : Window
         TerminalThemeName.Text = palette.Name;
         TerminalPreviewBorder.Background = new SolidColorBrush(palette.BackgroundColor);
         TerminalPreviewText.Foreground = new SolidColorBrush(palette.ForegroundColor);
+        TerminalPreviewBold.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString(palette.BoldForeground)!);
         TerminalPreviewText.FontFamily = new FontFamily(palette.FontFamily);
         TerminalPreviewText.FontSize = palette.FontSize;
     }
@@ -221,6 +222,7 @@ public partial class SettingsWindow : Window
     {
         CustomBackgroundBox.Text = theme.Background;
         CustomForegroundBox.Text = theme.Foreground;
+        CustomBoldForegroundBox.Text = string.IsNullOrWhiteSpace(theme.BoldForeground) ? theme.Foreground : theme.BoldForeground;
         CustomCursorBox.Text = theme.Cursor;
         CustomSelectionBox.Text = theme.SelectionBackground;
         CustomBlackBox.Text = theme.Black;
@@ -241,6 +243,7 @@ public partial class SettingsWindow : Window
         CustomBrightWhiteBox.Text = theme.BrightWhite;
         SelectCombo(CustomFontCombo, theme.FontFamily);
         SelectCombo(CustomFontSizeCombo, ((int)theme.FontSize).ToString());
+        RefreshColorSwatches();
     }
 
     private CustomSessionTheme ReadCustomTheme()
@@ -248,6 +251,7 @@ public partial class SettingsWindow : Window
         var theme = (AppSettings.Current.CustomSession ?? new CustomSessionTheme()).Clone();
         theme.Background = ReadHex(CustomBackgroundBox.Text, theme.Background);
         theme.Foreground = ReadHex(CustomForegroundBox.Text, theme.Foreground);
+        theme.BoldForeground = ReadHex(CustomBoldForegroundBox.Text, string.IsNullOrWhiteSpace(theme.BoldForeground) ? theme.Foreground : theme.BoldForeground);
         theme.Cursor = ReadHex(CustomCursorBox.Text, theme.Cursor);
         theme.CursorAccent = theme.Background;
         theme.SelectionBackground = ReadHex(CustomSelectionBox.Text, theme.SelectionBackground);
@@ -279,12 +283,15 @@ public partial class SettingsWindow : Window
         if (!_ready) return;
         if (SelectedSessionTheme() != TerminalThemeMode.Custom) return;
         TerminalTheme.PreviewCustom(ReadCustomTheme());
+        RefreshColorSwatches();
         RefreshTerminalPreview();
     }
 
     private void PickBackground_Click(object sender, RoutedEventArgs e) => PickColor(CustomBackgroundBox);
 
     private void PickForeground_Click(object sender, RoutedEventArgs e) => PickColor(CustomForegroundBox);
+
+    private void PickBoldForeground_Click(object sender, RoutedEventArgs e) => PickColor(CustomBoldForegroundBox);
 
     private void PickColor(TextBox box)
     {
@@ -296,6 +303,20 @@ public partial class SettingsWindow : Window
         }
         if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
         box.Text = $"#{dialog.Color.R:X2}{dialog.Color.G:X2}{dialog.Color.B:X2}";
+        RefreshColorSwatches();
+    }
+
+    private void RefreshColorSwatches()
+    {
+        PaintSwatch(BackgroundSwatch, CustomBackgroundBox.Text, "#10243A");
+        PaintSwatch(ForegroundSwatch, CustomForegroundBox.Text, "#F4F7FB");
+        PaintSwatch(BoldForegroundSwatch, CustomBoldForegroundBox.Text, "#FFFFFF");
+    }
+
+    private static void PaintSwatch(Button swatch, string? text, string fallback)
+    {
+        var hex = CustomSessionTheme.TryNormalize(text, out var normalized) ? normalized : fallback;
+        swatch.Tag = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)!);
     }
 
     private static string ReadHex(string? text, string fallback) =>

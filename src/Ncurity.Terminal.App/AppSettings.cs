@@ -26,6 +26,8 @@ internal sealed class AppSettings
             if (!File.Exists(StorePath)) return new AppSettings();
             var loaded = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(StorePath)) ?? new AppSettings();
             loaded.CustomSession ??= new CustomSessionTheme();
+            if (string.IsNullOrWhiteSpace(loaded.CustomSession.BoldForeground))
+                loaded.CustomSession.BoldForeground = loaded.CustomSession.Foreground;
             return loaded;
         }
         catch

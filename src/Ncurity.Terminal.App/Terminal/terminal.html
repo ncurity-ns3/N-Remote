@@ -102,8 +102,20 @@
       term.options.theme = theme;
       if (theme.fontFamily) term.options.fontFamily = theme.fontFamily;
       if (theme.fontSize) term.options.fontSize = theme.fontSize;
+      applyBoldForeground(theme.boldForeground || theme.foreground);
       fitAddon.fit();
     };
+    function applyBoldForeground(color) {
+      if (!color) return;
+      let style = document.getElementById("ncurity-bold-fg");
+      if (!style) {
+        style = document.createElement("style");
+        style.id = "ncurity-bold-fg";
+        document.head.appendChild(style);
+      }
+      style.textContent = ".xterm .xterm-rows span.xterm-bold:not([class*='xterm-fg-']){color:" + color + " !important;}";
+    }
+    applyBoldForeground("#E8EEF4");
     window.ncurityWrite = function (b64, token) {
       if (token !== displayToken) return Promise.resolve(false);
       const bin = atob(b64);

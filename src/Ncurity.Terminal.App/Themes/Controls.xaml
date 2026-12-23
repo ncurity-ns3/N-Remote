@@ -188,11 +188,61 @@
     <Setter Property="Foreground" Value="{DynamicResource TerminalTextBrush}" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Padding" Value="4,8" />
+    <Setter Property="Padding" Value="4,6" />
     <Setter Property="FontSize" Value="14" />
     <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Malgun Gothic" />
     <Setter Property="CaretBrush" Value="{DynamicResource UiAccentBrush}" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="TextBox">
+          <Border Background="{TemplateBinding Background}"
+                  BorderThickness="0"
+                  Padding="{TemplateBinding Padding}">
+            <ScrollViewer x:Name="PART_ContentHost"
+                          VerticalAlignment="Center"
+                          Focusable="False" />
+          </Border>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="ColorHexBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+    <Setter Property="Width" Value="88" />
+    <Setter Property="MaxLength" Value="7" />
+    <Setter Property="FontFamily" Value="Consolas" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="Padding" Value="8,6" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+
+  <Style x:Key="ColorSwatchButton" TargetType="Button">
+    <Setter Property="Width" Value="36" />
+    <Setter Property="Height" Value="36" />
+    <Setter Property="Padding" Value="3" />
+    <Setter Property="Margin" Value="8,0,0,0" />
+    <Setter Property="Background" Value="#FFFFFF" />
+    <Setter Property="BorderBrush" Value="#0F172A" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="2"
+                  CornerRadius="6"
+                  Padding="{TemplateBinding Padding}">
+            <Border x:Name="SwatchFill"
+                    Background="{TemplateBinding Tag}"
+                    CornerRadius="3"
+                    BorderBrush="#0F172A"
+                    BorderThickness="1" />
+          </Border>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
   </Style>
 
   <Style TargetType="ComboBox">
