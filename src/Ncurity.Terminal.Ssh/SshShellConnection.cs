@@ -31,6 +31,7 @@ public sealed class SshShellConnection : IAsyncDisposable
     public string ServerFingerprintSha256 { get; }
     public bool IsConnected { get; private set; } = true;
     public bool IsShellOpen => _shell is not null;
+    public CancellationToken Disconnected => _client.Disconnected;
 
     public static async Task<SshShellConnection> ConnectAsync(SshConnectRequest request, CancellationToken cancellationToken = default)
     {
@@ -209,7 +210,8 @@ public sealed class SshShellConnection : IAsyncDisposable
     public async Task<(bool Eof, int BytesRead)> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {
         if (_shell is null) throw new InvalidOperationException("Shell is not open.");
-        return await _shell.ReadAsync(buffer, null, cancellationToken).ConfigureAwait(false);
+        var (_, bytesRead) = await _shell.ReadAsync(buffer, null, cancellationToken).ConfigureAwait(false);
+        return (bytesRead == 0, bytesRead);
     }
 
     public void SetTerminalSize(int columns, int rows)

@@ -24,6 +24,8 @@ public partial class MainWindow : Window
     private SessionTreeNode? _selectedNode;
     private HighlightEngine? _highlightEngine;
     private readonly Dictionary<string, SftpPane> _sftpPanes = [];
+    private readonly HashSet<string> _endingSessions = [];
+    private readonly List<(Window Window, SessionPaneView Pane)> _undockedPanes = [];
     private bool _broadcastOn;
     private LayoutNode? _layoutRoot;
     private SessionPaneView? _focusedPane;
@@ -740,6 +742,11 @@ public partial class MainWindow : Window
                             await DisconnectLiveAsync(rdpLive);
                     });
                 };
+                pane.SessionEnded += message =>
+                {
+                    _ = Dispatcher.InvokeAsync(async () =>
+                        await EndRemoteSessionAsync(rdpLive, message));
+                };
                 rdpLive.LogPath = SessionLog.Start(session);
                 _liveSessions.Add(rdpLive);
                 await ActivateSessionAsync(rdpLive);
@@ -837,6 +844,8 @@ public partial class MainWindow : Window
                 WriteEvidence("read-loop.txt", "started");
                 _ = ReadLoopAsync(live);
             }
+            else WriteEvidence("read-loop.txt", "watch-sftp");
+            _ = WatchRemoteCloseAsync(live);
             if (session.Protocol == SessionProtocol.Sftp || openSftp) await OpenSftpForActiveAsync();
             else await FocusTerminalAsync();
         }
@@ -863,6 +872,7 @@ public partial class MainWindow : Window
 
     private async Task DisconnectLiveAsync(ILiveTerminalSession closing)
     {
+        if (!_liveSessions.Contains(closing)) return;
         closing.ReadCts.Cancel();
         await closing.DisposeAsync();
         _liveSessions.Remove(closing);
@@ -874,6 +884,38 @@ public partial class MainWindow : Window
         if (pane is not null) await ShowPaneAsync(pane);
         RefreshLiveSessionUi();
         ApplyBroadcastIndicators();
+    }
+
+    private async Task EndRemoteSessionAsync(ILiveTerminalSession live, string status)
+    {
+        if (!_liveSessions.Contains(live) || !_endingSessions.Add(live.Id)) return;
+        try
+        {
+            await DisconnectLiveAsync(live);
+            StatusText.Text = status;
+            WriteEvidence("remote-closed.txt", live.Title + Environment.NewLine + status);
+        }
+        finally
+        {
+            _endingSessions.Remove(live.Id);
+        }
+    }
+
+    private async Task WatchRemoteCloseAsync(ILiveTerminalSession live)
+    {
+        var disconnected = live.Ssh?.Disconnected ?? CancellationToken.None;
+        if (!disconnected.CanBeCanceled) return;
+        try
+        {
+            await Task.Delay(Timeout.Infinite, disconnected).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+
+        if (live.ReadCts.IsCancellationRequested) return;
+        await Dispatcher.InvokeAsync(async () =>
+            await EndRemoteSessionAsync(live, live.Title + " 연결이 끊어졌습니다.")).Task.Unwrap();
     }
 
     private async Task DisconnectAllAsync()
@@ -953,24 +995,11 @@ public partial class MainWindow : Window
                 }
                 if (eof)
                 {
-                    if (live.Profile.Protocol == SessionProtocol.Serial)
-                    {
-                        await Dispatcher.InvokeAsync(async () =>
-                        {
-                            if (_liveSessions.Contains(live))
-                            {
-                                if (ReferenceEquals(_activeSession, live)) await DisconnectActiveAsync();
-                                else
-                                {
-                                    live.ReadCts.Cancel();
-                                    await live.DisposeAsync();
-                                    _liveSessions.Remove(live);
-                                    RefreshLiveSessionUi();
-                                }
-                                StatusText.Text = "시리얼 연결이 끊어졌습니다. USB를 뽑아도 앱은 종료되지 않습니다.";
-                            }
-                        }).Task.Unwrap();
-                    }
+                    var status = live.Profile.Protocol == SessionProtocol.Serial
+                        ? "시리얼 연결이 끊어졌습니다. USB를 뽑아도 앱은 종료되지 않습니다."
+                        : live.Title + " 연결이 끊어졌습니다.";
+                    await Dispatcher.InvokeAsync(async () =>
+                        await EndRemoteSessionAsync(live, status)).Task.Unwrap();
                     break;
                 }
             }
@@ -981,11 +1010,8 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             WriteEvidence("read-loop-error.txt", ex.ToString());
-            await Dispatcher.InvokeAsync(() =>
-            {
-                StatusText.Text = "셸 수신 오류: " + ex.Message;
-                ApplyBroadcastIndicators();
-            });
+            await Dispatcher.InvokeAsync(async () =>
+                await EndRemoteSessionAsync(live, "셸 수신 오류: " + ex.Message)).Task.Unwrap();
         }
     }
 

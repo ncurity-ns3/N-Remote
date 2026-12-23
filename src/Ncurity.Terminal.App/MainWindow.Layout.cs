@@ -91,8 +91,10 @@ public partial class MainWindow
             Content = host,
             Background = Background
         };
+        _undockedPanes.Add((window, host));
         window.Closed += async (_, _) =>
         {
+            _undockedPanes.RemoveAll(item => ReferenceEquals(item.Window, window));
             var moved = host.TakeTab(tab.Id);
             if (moved is null) return;
             var target = FocusedPane() ?? AllPanes().FirstOrDefault();
@@ -339,7 +341,13 @@ public partial class MainWindow
         pane.TakeTab(live.Id);
         if (pane.Tabs.Count == 0)
         {
-            if (AllPanes().Count() == 1) pane.AddStartTab();
+            var undocked = _undockedPanes.FirstOrDefault(item => ReferenceEquals(item.Pane, pane));
+            if (undocked.Window is not null)
+            {
+                _undockedPanes.Remove(undocked);
+                undocked.Window.Close();
+            }
+            else if (AllPanes().Count() == 1) pane.AddStartTab();
             else RemovePane(pane);
         }
         RenderLayout();
@@ -347,14 +355,17 @@ public partial class MainWindow
 
     private SessionPaneView? FocusedPane() => _focusedPane ?? AllPanes().FirstOrDefault();
 
+    private IEnumerable<SessionPaneView> LayoutAndUndockedPanes() =>
+        AllPanes().Concat(_undockedPanes.Select(item => item.Pane));
+
     private SessionPaneView? PaneFor(ILiveTerminalSession live) =>
-        AllPanes().FirstOrDefault(p => p.Contains(live));
+        LayoutAndUndockedPanes().FirstOrDefault(p => p.Contains(live));
 
     private SessionPaneView? PaneContaining(string tabId) =>
-        AllPanes().FirstOrDefault(p => p.Contains(tabId));
+        LayoutAndUndockedPanes().FirstOrDefault(p => p.Contains(tabId));
 
     private SessionPaneView? PaneForSender(object? sender) =>
-        AllPanes().FirstOrDefault(p => ReferenceEquals(p.TerminalView.CoreWebView2, sender));
+        LayoutAndUndockedPanes().FirstOrDefault(p => ReferenceEquals(p.TerminalView.CoreWebView2, sender));
 
     private IEnumerable<SessionPaneView> AllPanes() => Walk(_layoutRoot);
 

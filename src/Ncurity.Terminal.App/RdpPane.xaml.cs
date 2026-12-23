@@ -35,7 +35,9 @@ public partial class RdpPane : System.Windows.Controls.UserControl
     private bool _finished;
 
     public event Action<bool, string>? StartCompleted;
+    public event Action<string>? SessionEnded;
     public bool IsConnected { get; private set; }
+    private bool _closing;
 
     public RdpPane(string host, int port, string username, string? password = null)
     {
@@ -54,6 +56,7 @@ public partial class RdpPane : System.Windows.Controls.UserControl
 
     public void Disconnect()
     {
+        _closing = true;
         _timeout.Stop();
         try
         {
@@ -158,10 +161,26 @@ public partial class RdpPane : System.Windows.Controls.UserControl
         _sink.Disconnected += reason => Dispatcher.BeginInvoke(() =>
         {
             var detail = DescribeDisconnect(reason);
-            if (!_finished) Finish(false, "RDP 연결이 끊어졌습니다: " + detail);
-            else StatusText.Text = "RDP 연결이 끊어졌습니다: " + detail;
+            var message = "RDP 연결이 끊어졌습니다: " + detail;
+            if (!_finished) Finish(false, message);
+            else
+            {
+                IsConnected = false;
+                StatusText.Text = message;
+                if (!_closing) SessionEnded?.Invoke(message);
+            }
         });
-        _sink.FatalError += code => Dispatcher.BeginInvoke(() => Finish(false, "RDP 오류 " + code));
+        _sink.FatalError += code => Dispatcher.BeginInvoke(() =>
+        {
+            var message = "RDP 오류 " + code;
+            if (!_finished) Finish(false, message);
+            else
+            {
+                IsConnected = false;
+                StatusText.Text = message;
+                if (!_closing) SessionEnded?.Invoke(message);
+            }
+        });
         _sink.LogonError += code => Dispatcher.BeginInvoke(() =>
         {
             StatusText.Text = "RDP 로그온 오류 " + code + ". 자격 증명을 이 창에서 다시 입력하십시오.";
