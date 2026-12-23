@@ -115,9 +115,9 @@ public partial class MainWindow : Window
         _ = ApplyTerminalThemeAsync();
         StatusText.Text = mode switch
         {
-            ChromeThemeMode.Light => "앱을 밝게로 바꿨습니다. 셸은 어두운 패널로 맞춰 둡니다.",
+            ChromeThemeMode.Light => "앱을 밝게로 바꿨습니다. 셸도 같은 밝은 패널로 맞춥니다.",
             ChromeThemeMode.Dark => "앱을 어둡게로 바꿨습니다. 셸도 같은 어두운 패널로 맞춥니다.",
-            _ => "앱이 Windows 시스템 설정을 따릅니다. 셸은 어두운 패널로 맞춰 둡니다."
+            _ => "앱이 Windows 시스템 설정을 따릅니다. 셸도 같은 화면 테마로 맞춥니다."
         };
     }
 
@@ -497,7 +497,10 @@ public partial class MainWindow : Window
     private void ReloadSessions(string? selectId = null)
     {
         if (_store is null) return;
-        var sessions = _store.ListSessions();
+        var query = SessionSearchBox?.Text?.Trim() ?? "";
+        var sessions = _store.ListSessions()
+            .Where(session => MatchesSearch(session, query))
+            .ToList();
         var folderNames = _store.ListFolders().ToList();
         foreach (var session in sessions)
         {
@@ -511,11 +514,12 @@ public partial class MainWindow : Window
                 var folder = new SessionTreeNode { Title = name, IsFolder = true };
                 foreach (var session in sessions
                     .Where(s => string.Equals(string.IsNullOrWhiteSpace(s.Folder) ? "기본" : s.Folder, name, StringComparison.CurrentCulture))
-                    .OrderBy(s => s.Name, StringComparer.CurrentCulture))
+                    .OrderByDescending(s => s.Favorite)
+                    .ThenBy(s => s.Name, StringComparer.CurrentCulture))
                 {
                     folder.Children.Add(new SessionTreeNode
                     {
-                        Title = session.Name,
+                        Title = session.Favorite ? "★ " + session.Name : session.Name,
                         Session = session,
                         IsLive = _liveSessions.Any(live => live.Profile.Id == session.Id)
                     });
@@ -733,9 +737,11 @@ public partial class MainWindow : Window
             }
 
             var trusted = _store!.GetKnownHostFingerprint(session.Host, session.Port);
+            var savedPassword = AppSettings.Current.PrivacyMode ? null : CredentialVault.TryRead(session.Id);
             var connection = await SshShellConnection.ConnectAsync(new SshConnectRequest
             {
                 Session = session,
+                Password = savedPassword,
                 TrustedFingerprintSha256 = trusted,
                 AcceptUnknownHostKey = trusted is null,
                 AskKeyboardInteractive = challenge =>
@@ -746,7 +752,7 @@ public partial class MainWindow : Window
                         return Task.FromResult<IReadOnlyList<string>?>(Array.Empty<string>());
                     return Dispatcher.InvokeAsync(() => KeyboardInteractiveWindow.Ask(this, challenge)).Task;
                 },
-                AskPassword = () => Dispatcher.InvokeAsync(PromptPassword).Task
+                AskPassword = () => Dispatcher.InvokeAsync(() => PromptPassword(session.Id)).Task
             });
 
             if (trusted is null)
@@ -754,6 +760,7 @@ public partial class MainWindow : Window
 
             if (session.Protocol != SessionProtocol.Sftp)
                 await connection.OpenShellAsync();
+            await connection.StartConfiguredForwardsAsync(session);
             var live = new LiveSshSession
             {
                 Id = Guid.NewGuid().ToString("N"),
@@ -850,7 +857,7 @@ public partial class MainWindow : Window
             if (!_sftpPanes.TryGetValue(_activeSession.Id, out var pane))
             {
                 var sftp = await _activeSession.Ssh.OpenSftpAsync();
-                pane = new SftpPane(sftp, local, allowBackToTerminal: _activeSession.Profile.Protocol != SessionProtocol.Sftp, _activeSession.Profile);
+                pane = new SftpPane(sftp, local, allowBackToTerminal: _activeSession.Profile.Protocol != SessionProtocol.Sftp, _activeSession.Profile, _activeSession.Ssh);
                 var sessionId = _activeSession.Id;
                 pane.BackToTerminalRequested += (_, _) =>
                 {
@@ -884,7 +891,7 @@ public partial class MainWindow : Window
                 if (read > 0)
                 {
                     var chunk = buffer.AsSpan(0, read).ToArray();
-                    var text = Encoding.UTF8.GetString(chunk);
+                    var text = SessionEncoding.For(live.Profile.Encoding).GetString(chunk);
                     live.Output.Append(text);
                     SessionLog.Append(live.LogPath, text);
                     if (IsSessionVisible(live))
@@ -1398,27 +1405,38 @@ public partial class MainWindow : Window
         return dialog.ShowDialog() == true ? result : null;
     }
 
-    private static string? PromptPassword()
+    private static string? PromptPassword(string? sessionId = null)
     {
         var dialog = new Window
         {
             Title = "비밀번호",
-            Width = 360,
-            Height = 160,
+            Width = 380,
+            Height = 200,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = (System.Windows.Media.Brush)Application.Current.FindResource("UiPanelBrush"),
             ResizeMode = ResizeMode.NoResize
         };
-        var box = new System.Windows.Controls.PasswordBox { Margin = new Thickness(16) };
+        var box = new System.Windows.Controls.PasswordBox { Margin = new Thickness(16, 16, 16, 8) };
+        var save = new System.Windows.Controls.CheckBox
+        {
+            Content = "이 세션에 저장",
+            Margin = new Thickness(16, 0, 16, 8),
+            IsChecked = false
+        };
         var ok = new System.Windows.Controls.Button { Content = "확인", Width = 80, Margin = new Thickness(16, 0, 16, 16), IsDefault = true };
         string? result = null;
         ok.Click += (_, _) => { result = box.Password; dialog.DialogResult = true; };
         var panel = new System.Windows.Controls.DockPanel();
         System.Windows.Controls.DockPanel.SetDock(ok, System.Windows.Controls.Dock.Bottom);
+        System.Windows.Controls.DockPanel.SetDock(save, System.Windows.Controls.Dock.Bottom);
         panel.Children.Add(ok);
+        panel.Children.Add(save);
         panel.Children.Add(box);
         dialog.Content = panel;
-        return dialog.ShowDialog() == true ? result : null;
+        if (dialog.ShowDialog() != true) return null;
+        if (save.IsChecked == true && !string.IsNullOrWhiteSpace(sessionId) && !string.IsNullOrEmpty(result) && !AppSettings.Current.PrivacyMode)
+            CredentialVault.Save(sessionId, result);
+        return result;
     }
 
     private static void WriteEvidence(string fileName, string content)
@@ -1443,5 +1461,138 @@ public partial class MainWindow : Window
         catch
         {
         }
+    }
+
+    private void SessionSearchBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) =>
+        ReloadSessions(_selectedSession?.Id);
+
+    private static bool MatchesSearch(SessionProfile session, string query)
+    {
+        if (string.IsNullOrWhiteSpace(query)) return true;
+        return session.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+            || session.Folder.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+            || session.Host.Contains(query, StringComparison.OrdinalIgnoreCase)
+            || session.Username.Contains(query, StringComparison.OrdinalIgnoreCase)
+            || session.SerialPort.Contains(query, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void SessionFavorite_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedSession is null || _store is null)
+        {
+            StatusText.Text = "즐겨찾기에 넣을 세션을 선택하십시오.";
+            return;
+        }
+        var next = !_selectedSession.Favorite;
+        _store.SetFavorite(_selectedSession.Id, next);
+        ReloadSessions(_selectedSession.Id);
+        StatusText.Text = next ? "즐겨찾기에 넣었습니다." : "즐겨찾기를 해제했습니다.";
+    }
+
+    private void ExportSessions_Click(object sender, RoutedEventArgs e)
+    {
+        if (_store is null) return;
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "세션 내보내기",
+            Filter = "JSON|*.json",
+            FileName = "ncurity-sessions.json"
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        File.WriteAllText(dialog.FileName, _store.ExportSessionsJson());
+        StatusText.Text = "세션을 내보냈습니다. 비밀번호는 포함하지 않습니다.";
+    }
+
+    private void ImportSessions_Click(object sender, RoutedEventArgs e)
+    {
+        if (_store is null) return;
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "세션 가져오기",
+            Filter = "JSON|*.json",
+            CheckFileExists = true
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        var count = _store.ImportSessionsJson(File.ReadAllText(dialog.FileName));
+        ReloadSessions();
+        StatusText.Text = "세션 " + count + "개를 가져왔습니다. 시작 시 자동 연결하지 않습니다.";
+    }
+
+    private async void QuickCommandMenu_Click(object sender, RoutedEventArgs e)
+    {
+        var commands = QuickCommandStore.Load();
+        var dialog = new Window
+        {
+            Title = "빠른 명령",
+            Width = 460,
+            Height = 360,
+            Owner = this,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner
+        };
+        System.Windows.Automation.AutomationProperties.SetName(dialog, "빠른 명령");
+        var list = new System.Windows.Controls.ListBox { Margin = new Thickness(12) };
+        foreach (var command in commands)
+            list.Items.Add(command.Name + "  " + command.Text);
+        var send = new System.Windows.Controls.Button { Content = "보내기", Width = 80, Margin = new Thickness(0, 0, 8, 0), IsDefault = true };
+        var edit = new System.Windows.Controls.Button { Content = "편집", Width = 80, Margin = new Thickness(0, 0, 8, 0) };
+        var close = new System.Windows.Controls.Button { Content = "닫기", Width = 80, IsCancel = true };
+        send.Click += async (_, _) =>
+        {
+            if (list.SelectedIndex < 0 || list.SelectedIndex >= commands.Count) return;
+            var chosen = commands[list.SelectedIndex];
+            var answer = MessageBox.Show(this, "이 명령을 현재 세션에 보낼까요?\n\n" + chosen.Text, "빠른 명령", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (answer != MessageBoxResult.Yes) return;
+            if (_activeSession is not { IsOpen: true })
+            {
+                StatusText.Text = "명령을 보낼 연결 세션이 없습니다.";
+                return;
+            }
+            await _activeSession.WriteAsync(chosen.Text + "\n");
+            dialog.DialogResult = true;
+        };
+        edit.Click += (_, _) =>
+        {
+            var name = PromptQuick("명령 이름", "");
+            if (string.IsNullOrWhiteSpace(name)) return;
+            var text = PromptQuick("명령", "");
+            if (string.IsNullOrWhiteSpace(text)) return;
+            commands.Add(new QuickCommand { Name = name.Trim(), Text = text.Trim() });
+            QuickCommandStore.Save(commands);
+            list.Items.Add(name.Trim() + "  " + text.Trim());
+        };
+        var buttons = new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(12) };
+        buttons.Children.Add(send);
+        buttons.Children.Add(edit);
+        buttons.Children.Add(close);
+        var panel = new System.Windows.Controls.DockPanel();
+        System.Windows.Controls.DockPanel.SetDock(buttons, System.Windows.Controls.Dock.Bottom);
+        panel.Children.Add(buttons);
+        panel.Children.Add(list);
+        dialog.Content = panel;
+        dialog.ShowDialog();
+        await Task.CompletedTask;
+    }
+
+    private string? PromptQuick(string title, string initial)
+    {
+        var dialog = new Window
+        {
+            Title = title,
+            Width = 360,
+            Height = 160,
+            Owner = this,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ResizeMode = ResizeMode.NoResize
+        };
+        var box = new System.Windows.Controls.TextBox { Text = initial, Margin = new Thickness(16) };
+        var ok = new System.Windows.Controls.Button { Content = "확인", Width = 80, Margin = new Thickness(16), IsDefault = true };
+        string? result = null;
+        ok.Click += (_, _) => { result = box.Text; dialog.DialogResult = true; };
+        var panel = new System.Windows.Controls.DockPanel();
+        System.Windows.Controls.DockPanel.SetDock(ok, System.Windows.Controls.Dock.Bottom);
+        panel.Children.Add(ok);
+        panel.Children.Add(box);
+        dialog.Content = panel;
+        return dialog.ShowDialog() == true ? result : null;
     }
 }

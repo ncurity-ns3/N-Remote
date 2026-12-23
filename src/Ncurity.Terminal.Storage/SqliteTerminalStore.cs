@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Ncurity.Terminal;
 
@@ -35,11 +36,13 @@ public sealed class SqliteTerminalStore : IDisposable
         using var cmd = _connection.CreateCommand();
         cmd.CommandText =
             """
-            INSERT INTO sessions (id, name, folder, host, port, username, auth_method, private_key_path, protocol, serial_port, baud_rate, created_utc, updated_utc)
-            VALUES ($id, $name, $folder, $host, $port, $username, $auth, $key, $protocol, $serial, $baud, $created, $updated)
+            INSERT INTO sessions (id, name, folder, host, port, username, auth_method, private_key_path, protocol, serial_port, baud_rate, favorite, encoding, jump_host, jump_port, jump_username, proxy_host, proxy_port, local_forward, remote_forward, created_utc, updated_utc)
+            VALUES ($id, $name, $folder, $host, $port, $username, $auth, $key, $protocol, $serial, $baud, $favorite, $encoding, $jumpHost, $jumpPort, $jumpUser, $proxyHost, $proxyPort, $localForward, $remoteForward, $created, $updated)
             ON CONFLICT(id) DO UPDATE SET
               name=$name, folder=$folder, host=$host, port=$port, username=$username,
-              auth_method=$auth, private_key_path=$key, protocol=$protocol, serial_port=$serial, baud_rate=$baud, updated_utc=$updated;
+              auth_method=$auth, private_key_path=$key, protocol=$protocol, serial_port=$serial, baud_rate=$baud,
+              favorite=$favorite, encoding=$encoding, jump_host=$jumpHost, jump_port=$jumpPort, jump_username=$jumpUser,
+              proxy_host=$proxyHost, proxy_port=$proxyPort, local_forward=$localForward, remote_forward=$remoteForward, updated_utc=$updated;
             """;
         cmd.Parameters.AddWithValue("$id", session.Id);
         cmd.Parameters.AddWithValue("$name", session.Name);
@@ -52,6 +55,15 @@ public sealed class SqliteTerminalStore : IDisposable
         cmd.Parameters.AddWithValue("$protocol", session.Protocol.ToString());
         cmd.Parameters.AddWithValue("$serial", session.SerialPort ?? "");
         cmd.Parameters.AddWithValue("$baud", session.BaudRate <= 0 ? 19200 : session.BaudRate);
+        cmd.Parameters.AddWithValue("$favorite", session.Favorite ? 1 : 0);
+        cmd.Parameters.AddWithValue("$encoding", string.IsNullOrWhiteSpace(session.Encoding) ? "utf-8" : session.Encoding);
+        cmd.Parameters.AddWithValue("$jumpHost", session.JumpHost ?? "");
+        cmd.Parameters.AddWithValue("$jumpPort", session.JumpPort <= 0 ? 22 : session.JumpPort);
+        cmd.Parameters.AddWithValue("$jumpUser", session.JumpUsername ?? "");
+        cmd.Parameters.AddWithValue("$proxyHost", session.ProxyHost ?? "");
+        cmd.Parameters.AddWithValue("$proxyPort", session.ProxyPort);
+        cmd.Parameters.AddWithValue("$localForward", session.LocalForward ?? "");
+        cmd.Parameters.AddWithValue("$remoteForward", session.RemoteForward ?? "");
         cmd.Parameters.AddWithValue("$created", session.CreatedUtc.UtcDateTime.ToString("O"));
         cmd.Parameters.AddWithValue("$updated", session.UpdatedUtc.UtcDateTime.ToString("O"));
         cmd.ExecuteNonQuery();
@@ -63,8 +75,9 @@ public sealed class SqliteTerminalStore : IDisposable
         using var cmd = _connection.CreateCommand();
         cmd.CommandText =
             """
-            SELECT id, name, folder, host, port, username, auth_method, private_key_path, created_utc, updated_utc, protocol, serial_port, baud_rate
-            FROM sessions ORDER BY name;
+            SELECT id, name, folder, host, port, username, auth_method, private_key_path, created_utc, updated_utc, protocol, serial_port, baud_rate,
+                   favorite, encoding, jump_host, jump_port, jump_username, proxy_host, proxy_port, local_forward, remote_forward
+            FROM sessions ORDER BY favorite DESC, name;
             """;
         using var reader = cmd.ExecuteReader();
         var list = new List<SessionProfile>();
@@ -86,7 +99,16 @@ public sealed class SqliteTerminalStore : IDisposable
                     ? protocol
                     : SessionProtocol.Ssh,
                 SerialPort = reader.FieldCount > 11 && !reader.IsDBNull(11) ? reader.GetString(11) : "",
-                BaudRate = reader.FieldCount > 12 && !reader.IsDBNull(12) ? reader.GetInt32(12) : 19200
+                BaudRate = reader.FieldCount > 12 && !reader.IsDBNull(12) ? reader.GetInt32(12) : 19200,
+                Favorite = reader.FieldCount > 13 && !reader.IsDBNull(13) && reader.GetInt32(13) != 0,
+                Encoding = reader.FieldCount > 14 && !reader.IsDBNull(14) && !string.IsNullOrWhiteSpace(reader.GetString(14)) ? reader.GetString(14) : "utf-8",
+                JumpHost = reader.FieldCount > 15 && !reader.IsDBNull(15) ? reader.GetString(15) : "",
+                JumpPort = reader.FieldCount > 16 && !reader.IsDBNull(16) ? reader.GetInt32(16) : 22,
+                JumpUsername = reader.FieldCount > 17 && !reader.IsDBNull(17) ? reader.GetString(17) : "",
+                ProxyHost = reader.FieldCount > 18 && !reader.IsDBNull(18) ? reader.GetString(18) : "",
+                ProxyPort = reader.FieldCount > 19 && !reader.IsDBNull(19) ? reader.GetInt32(19) : 0,
+                LocalForward = reader.FieldCount > 20 && !reader.IsDBNull(20) ? reader.GetString(20) : "",
+                RemoteForward = reader.FieldCount > 21 && !reader.IsDBNull(21) ? reader.GetString(21) : ""
             });
         }
         return list;
@@ -478,6 +500,53 @@ public sealed class SqliteTerminalStore : IDisposable
         EnsureSessionColumn("protocol", "TEXT NOT NULL DEFAULT 'Ssh'");
         EnsureSessionColumn("serial_port", "TEXT NOT NULL DEFAULT ''");
         EnsureSessionColumn("baud_rate", "INTEGER NOT NULL DEFAULT 115200");
+        EnsureSessionColumn("favorite", "INTEGER NOT NULL DEFAULT 0");
+        EnsureSessionColumn("encoding", "TEXT NOT NULL DEFAULT 'utf-8'");
+        EnsureSessionColumn("jump_host", "TEXT NOT NULL DEFAULT ''");
+        EnsureSessionColumn("jump_port", "INTEGER NOT NULL DEFAULT 22");
+        EnsureSessionColumn("jump_username", "TEXT NOT NULL DEFAULT ''");
+        EnsureSessionColumn("proxy_host", "TEXT NOT NULL DEFAULT ''");
+        EnsureSessionColumn("proxy_port", "INTEGER NOT NULL DEFAULT 0");
+        EnsureSessionColumn("local_forward", "TEXT NOT NULL DEFAULT ''");
+        EnsureSessionColumn("remote_forward", "TEXT NOT NULL DEFAULT ''");
+    }
+
+    public void SetFavorite(string sessionId, bool favorite)
+    {
+        using var cmd = _connection.CreateCommand();
+        cmd.CommandText = "UPDATE sessions SET favorite=$favorite, updated_utc=$updated WHERE id=$id;";
+        cmd.Parameters.AddWithValue("$favorite", favorite ? 1 : 0);
+        cmd.Parameters.AddWithValue("$updated", DateTimeOffset.UtcNow.UtcDateTime.ToString("O"));
+        cmd.Parameters.AddWithValue("$id", sessionId);
+        if (cmd.ExecuteNonQuery() == 0) throw new InvalidOperationException("세션을 찾지 못했습니다.");
+    }
+
+    public string ExportSessionsJson()
+    {
+        var payload = new SessionExportFile
+        {
+            Folders = ListFolders().ToList(),
+            Sessions = ListSessions().Select(SessionExportItem.From).ToList()
+        };
+        return JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });
+    }
+
+    public int ImportSessionsJson(string json)
+    {
+        var payload = JsonSerializer.Deserialize<SessionExportFile>(json)
+            ?? throw new InvalidOperationException("세션 파일을 읽지 못했습니다.");
+        foreach (var folder in payload.Folders)
+        {
+            if (!string.IsNullOrWhiteSpace(folder)) SaveFolder(folder);
+        }
+
+        var count = 0;
+        foreach (var item in payload.Sessions)
+        {
+            SaveSession(item.ToProfile());
+            count++;
+        }
+        return count;
     }
 
     private void EnsureSessionColumn(string name, string definition)
@@ -486,5 +555,89 @@ public sealed class SqliteTerminalStore : IDisposable
         using var cmd = _connection.CreateCommand();
         cmd.CommandText = "ALTER TABLE sessions ADD COLUMN " + name + " " + definition + ";";
         cmd.ExecuteNonQuery();
+    }
+}
+
+internal sealed class SessionExportFile
+{
+    public List<string> Folders { get; set; } = [];
+    public List<SessionExportItem> Sessions { get; set; } = [];
+}
+
+internal sealed class SessionExportItem
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Folder { get; set; } = "";
+    public string Host { get; set; } = "";
+    public int Port { get; set; } = 22;
+    public string Username { get; set; } = "";
+    public string AuthMethod { get; set; } = "KeyboardInteractiveThenPassword";
+    public string? PrivateKeyPath { get; set; }
+    public string Protocol { get; set; } = "Ssh";
+    public string SerialPort { get; set; } = "";
+    public int BaudRate { get; set; } = 19200;
+    public bool Favorite { get; set; }
+    public string Encoding { get; set; } = "utf-8";
+    public string JumpHost { get; set; } = "";
+    public int JumpPort { get; set; } = 22;
+    public string JumpUsername { get; set; } = "";
+    public string ProxyHost { get; set; } = "";
+    public int ProxyPort { get; set; }
+    public string LocalForward { get; set; } = "";
+    public string RemoteForward { get; set; } = "";
+
+    public static SessionExportItem From(SessionProfile session) => new()
+    {
+        Id = session.Id,
+        Name = session.Name,
+        Folder = session.Folder,
+        Host = session.Host,
+        Port = session.Port,
+        Username = session.Username,
+        AuthMethod = session.AuthMethod.ToString(),
+        PrivateKeyPath = session.PrivateKeyPath,
+        Protocol = session.Protocol.ToString(),
+        SerialPort = session.SerialPort,
+        BaudRate = session.BaudRate,
+        Favorite = session.Favorite,
+        Encoding = session.Encoding,
+        JumpHost = session.JumpHost,
+        JumpPort = session.JumpPort,
+        JumpUsername = session.JumpUsername,
+        ProxyHost = session.ProxyHost,
+        ProxyPort = session.ProxyPort,
+        LocalForward = session.LocalForward,
+        RemoteForward = session.RemoteForward
+    };
+
+    public SessionProfile ToProfile()
+    {
+        var now = DateTimeOffset.UtcNow;
+        return new SessionProfile
+        {
+            Id = string.IsNullOrWhiteSpace(Id) ? Guid.NewGuid().ToString("N") : Id,
+            Name = Name,
+            Folder = Folder,
+            Host = Host,
+            Port = Port,
+            Username = Username,
+            AuthMethod = Enum.TryParse<SessionAuthMethod>(AuthMethod, out var auth) ? auth : SessionAuthMethod.KeyboardInteractiveThenPassword,
+            PrivateKeyPath = PrivateKeyPath,
+            Protocol = Enum.TryParse<SessionProtocol>(Protocol, out var protocol) ? protocol : SessionProtocol.Ssh,
+            SerialPort = SerialPort,
+            BaudRate = BaudRate <= 0 ? 19200 : BaudRate,
+            Favorite = Favorite,
+            Encoding = string.IsNullOrWhiteSpace(Encoding) ? "utf-8" : Encoding,
+            JumpHost = JumpHost,
+            JumpPort = JumpPort <= 0 ? 22 : JumpPort,
+            JumpUsername = JumpUsername,
+            ProxyHost = ProxyHost,
+            ProxyPort = ProxyPort,
+            LocalForward = LocalForward,
+            RemoteForward = RemoteForward,
+            CreatedUtc = now,
+            UpdatedUtc = now
+        };
     }
 }

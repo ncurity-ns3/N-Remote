@@ -65,8 +65,38 @@
             <ComboBoxItem Content="Keyboard Interactive" Tag="KeyboardInteractive" />
             <ComboBoxItem Content="비밀번호" Tag="Password" />
             <ComboBoxItem Content="공개키" Tag="PublicKey" />
+            <ComboBoxItem Content="SSH Agent" Tag="SshAgent" />
           </ComboBox>
         </Grid>
+
+        <StackPanel x:Name="EncodingPanel">
+          <Label Content="문자 인코딩" />
+          <ComboBox x:Name="EncodingBox" AutomationProperties.Name="세션 인코딩" Margin="0,0,0,8">
+            <ComboBoxItem Content="UTF-8" Tag="utf-8" IsSelected="True" />
+            <ComboBoxItem Content="CP949 / EUC-KR" Tag="cp949" />
+          </ComboBox>
+        </StackPanel>
+
+        <Expander Header="추가 연결" Margin="0,0,0,8" AutomationProperties.Name="추가 연결">
+          <StackPanel Margin="0,8,0,0">
+            <Label Content="Jump 호스트" />
+            <TextBox x:Name="JumpHostBox" AutomationProperties.Name="Jump 호스트" Margin="0,0,0,6" />
+            <Label Content="Jump 포트" />
+            <TextBox x:Name="JumpPortBox" Text="22" AutomationProperties.Name="Jump 포트" Margin="0,0,0,6" />
+            <Label Content="Jump 사용자" />
+            <TextBox x:Name="JumpUserBox" AutomationProperties.Name="Jump 사용자" Margin="0,0,0,6" />
+            <Label Content="프록시 호스트" />
+            <TextBox x:Name="ProxyHostBox" AutomationProperties.Name="프록시 호스트" Margin="0,0,0,6" />
+            <Label Content="프록시 포트" />
+            <TextBox x:Name="ProxyPortBox" AutomationProperties.Name="프록시 포트" Margin="0,0,0,6" />
+            <Label Content="로컬 포워딩" />
+            <TextBox x:Name="LocalForwardBox" AutomationProperties.Name="로컬 포워딩" Margin="0,0,0,6" />
+            <Label Content="원격 포워딩" />
+            <TextBox x:Name="RemoteForwardBox" AutomationProperties.Name="원격 포워딩" Margin="0,0,0,6" />
+            <TextBlock Text="포워딩은 8080:host:80 형식입니다. 비워 두면 일상 연결과 같습니다."
+                       TextWrapping="Wrap" Foreground="{DynamicResource UiMutedBrush}" />
+          </StackPanel>
+        </Expander>
 
         <StackPanel x:Name="SerialPanel" Visibility="Collapsed">
           <Label Content="COM 포트" />
@@ -93,7 +123,7 @@
         </StackPanel>
 
         <TextBlock x:Name="PasswordHint"
-                   Text="Keyboard Interactive와 비밀번호는 연결할 때만 입력합니다. 기본 순서는 Keyboard Interactive 다음 비밀번호입니다. 저장하지 않습니다."
+                   Text="Keyboard Interactive와 비밀번호는 연결할 때만 입력합니다. 저장을 고르면 Windows DPAPI로 이 세션에만 보관합니다."
                    TextWrapping="Wrap" Foreground="{DynamicResource UiMutedBrush}" Visibility="Collapsed"
                    AutomationProperties.Name="비밀번호 안내" />
         <TextBlock x:Name="RdpHint"

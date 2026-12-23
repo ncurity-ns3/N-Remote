@@ -31,6 +31,8 @@ public partial class SessionEditWindow : Window
             SelectAuth(SessionAuthMethod.KeyboardInteractiveThenPassword);
             SelectProtocol(SessionProtocol.Ssh);
             SelectBaud(SerialPortCatalog.DefaultBaudRate);
+            SelectEncoding("utf-8");
+            JumpPortBox.Text = "22";
         }
         else
         {
@@ -44,6 +46,14 @@ public partial class SessionEditWindow : Window
             SelectProtocol(existing.Protocol);
             SelectBaud(existing.BaudRate);
             SelectPort(existing.SerialPort);
+            SelectEncoding(existing.Encoding);
+            JumpHostBox.Text = existing.JumpHost;
+            JumpPortBox.Text = existing.JumpPort.ToString();
+            JumpUserBox.Text = existing.JumpUsername;
+            ProxyHostBox.Text = existing.ProxyHost;
+            ProxyPortBox.Text = existing.ProxyPort > 0 ? existing.ProxyPort.ToString() : "";
+            LocalForwardBox.Text = existing.LocalForward;
+            RemoteForwardBox.Text = existing.RemoteForward;
         }
 
         UpdateProtocolPanels();
@@ -58,7 +68,8 @@ public partial class SessionEditWindow : Window
     {
         if (HostLabel is null || HostBox is null || PortLabel is null || PortBox is null ||
             UserLabel is null || UsernameBox is null || AuthLabel is null || AuthBox is null ||
-            SerialPanel is null || KeyPanel is null || PasswordHint is null || RdpHint is null)
+            SerialPanel is null || KeyPanel is null || PasswordHint is null || RdpHint is null ||
+            EncodingPanel is null)
         {
             return;
         }
@@ -76,6 +87,7 @@ public partial class SessionEditWindow : Window
         AuthLabel.Visibility = sshLike ? Visibility.Visible : Visibility.Collapsed;
         AuthBox.Visibility = sshLike ? Visibility.Visible : Visibility.Collapsed;
         SerialPanel.Visibility = serial ? Visibility.Visible : Visibility.Collapsed;
+        EncodingPanel.Visibility = sshLike || serial ? Visibility.Visible : Visibility.Collapsed;
         KeyPanel.Visibility = sshLike && SelectedAuth() == SessionAuthMethod.PublicKey ? Visibility.Visible : Visibility.Collapsed;
         PasswordHint.Visibility = sshLike && SelectedAuth() != SessionAuthMethod.PublicKey ? Visibility.Visible : Visibility.Collapsed;
         RdpHint.Visibility = rdp ? Visibility.Visible : Visibility.Collapsed;
@@ -201,6 +213,27 @@ public partial class SessionEditWindow : Window
         return SerialPortCatalog.DefaultBaudRate;
     }
 
+    private void SelectEncoding(string? encoding)
+    {
+        var tag = SessionEncoding.Normalize(encoding);
+        foreach (ComboBoxItem item in EncodingBox.Items)
+        {
+            if (item.Tag as string == tag)
+            {
+                EncodingBox.SelectedItem = item;
+                return;
+            }
+        }
+        EncodingBox.SelectedIndex = 0;
+    }
+
+    private string SelectedEncoding()
+    {
+        if (EncodingBox.SelectedItem is ComboBoxItem item && item.Tag is string tag)
+            return SessionEncoding.Normalize(tag);
+        return "utf-8";
+    }
+
     private void BrowseKey_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog
@@ -250,6 +283,8 @@ public partial class SessionEditWindow : Window
                 Protocol = SessionProtocol.Serial,
                 SerialPort = portName,
                 BaudRate = baud,
+                Encoding = SelectedEncoding(),
+                Favorite = _existing?.Favorite ?? false,
                 CreatedUtc = _existing?.CreatedUtc ?? now,
                 UpdatedUtc = now
             };
@@ -280,6 +315,7 @@ public partial class SessionEditWindow : Window
                 Port = port,
                 Username = "",
                 Protocol = SessionProtocol.Rdp,
+                Favorite = _existing?.Favorite ?? false,
                 CreatedUtc = _existing?.CreatedUtc ?? now,
                 UpdatedUtc = now
             };
@@ -306,6 +342,16 @@ public partial class SessionEditWindow : Window
             }
         }
 
+        if (!int.TryParse(JumpPortBox.Text.Trim(), out var jumpPort) || jumpPort is < 1 or > 65535)
+            jumpPort = 22;
+        var proxyPort = 0;
+        if (!string.IsNullOrWhiteSpace(ProxyPortBox.Text) &&
+            (!int.TryParse(ProxyPortBox.Text.Trim(), out proxyPort) || proxyPort is < 1 or > 65535))
+        {
+            ErrorText.Text = "프록시 포트는 1부터 65535 사이의 숫자여야 합니다.";
+            return;
+        }
+
         SavedSession = new SessionProfile
         {
             Id = _existing?.Id ?? Guid.NewGuid().ToString("N"),
@@ -317,6 +363,15 @@ public partial class SessionEditWindow : Window
             AuthMethod = auth,
             PrivateKeyPath = keyPath,
             Protocol = protocol == SessionProtocol.Sftp ? SessionProtocol.Sftp : SessionProtocol.Ssh,
+            Favorite = _existing?.Favorite ?? false,
+            Encoding = SelectedEncoding(),
+            JumpHost = JumpHostBox.Text.Trim(),
+            JumpPort = jumpPort,
+            JumpUsername = JumpUserBox.Text.Trim(),
+            ProxyHost = ProxyHostBox.Text.Trim(),
+            ProxyPort = proxyPort,
+            LocalForward = LocalForwardBox.Text.Trim(),
+            RemoteForward = RemoteForwardBox.Text.Trim(),
             CreatedUtc = _existing?.CreatedUtc ?? now,
             UpdatedUtc = now
         };

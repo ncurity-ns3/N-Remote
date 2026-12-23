@@ -44,6 +44,7 @@ internal partial class SessionPaneView : UserControl
     public event EventHandler<bool>? SplitRequested;
     public event EventHandler? TabDragStarted;
     public event EventHandler? TabDragEnded;
+    public event EventHandler<string>? UndockRequested;
     public event EventHandler<Point>? TabDragMoved;
     public event EventHandler<TabDragEnd>? TabDragCompleted;
 
@@ -179,6 +180,12 @@ internal partial class SessionPaneView : UserControl
         Terminal.CoreWebView2.Settings.AreDefaultContextMenusEnabled = true;
         Terminal.CoreWebView2.Settings.AreDevToolsEnabled = false;
         Terminal.CoreWebView2.Settings.AreBrowserAcceleratorKeysEnabled = false;
+        Terminal.CoreWebView2.NewWindowRequested += (_, args) => args.Handled = true;
+        Terminal.CoreWebView2.NavigationStarting += (_, args) =>
+        {
+            if (!args.Uri.StartsWith("https://ncurity.terminal/", StringComparison.OrdinalIgnoreCase))
+                args.Cancel = true;
+        };
         Terminal.CoreWebView2.SetVirtualHostNameToFolderMapping(
             "ncurity.terminal",
             AppPaths.TerminalAssetDirectory,
@@ -246,8 +253,21 @@ internal partial class SessionPaneView : UserControl
                 Child = row
             };
             border.MouseLeftButtonDown += Tab_MouseLeftButtonDown;
+            border.MouseRightButtonUp += Tab_MouseRightButtonUp;
             TabStrip.Children.Add(border);
         }
+    }
+
+    private void Tab_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: string id }) return;
+        var menu = new ContextMenu();
+        var undock = new MenuItem { Header = "창으로 분리" };
+        undock.Click += (_, _) => UndockRequested?.Invoke(this, id);
+        menu.Items.Add(undock);
+        menu.PlacementTarget = (UIElement)sender;
+        menu.IsOpen = true;
+        e.Handled = true;
     }
 
     private void Tab_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)

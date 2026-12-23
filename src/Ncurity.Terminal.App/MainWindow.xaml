@@ -24,6 +24,8 @@
             <Path Data="{StaticResource IconSessions}" Style="{StaticResource MenuStrokeIcon}" />
           </MenuItem.Icon>
         </MenuItem>
+        <MenuItem Header="세션 가져오기" Click="ImportSessions_Click" AutomationProperties.Name="세션 가져오기" />
+        <MenuItem Header="세션 내보내기" Click="ExportSessions_Click" AutomationProperties.Name="세션 내보내기" />
         <Separator />
         <MenuItem Header="끝내기" Click="ExitMenu_Click">
           <MenuItem.Icon>
@@ -57,6 +59,7 @@
         <MenuItem.Icon>
           <Path Data="{StaticResource IconTools}" Style="{StaticResource MenuStrokeIcon}" />
         </MenuItem.Icon>
+        <MenuItem Header="빠른 명령" Click="QuickCommandMenu_Click" AutomationProperties.Name="빠른 명령" />
         <MenuItem Header="하이라이트 프로필" Click="HighlightMenu_Click">
           <MenuItem.Icon>
             <Path Data="{StaticResource IconHighlight}" Style="{StaticResource MenuStrokeIcon}" />
@@ -196,10 +199,12 @@
 
       <Border x:Name="SessionPane" Grid.Column="0" Background="{DynamicResource NavBackgroundBrush}" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="0,0,1,0" Padding="14,14,10,12">
         <DockPanel>
-          <DockPanel DockPanel.Dock="Top" Margin="4,0,4,12">
+          <DockPanel DockPanel.Dock="Top" Margin="4,0,4,8">
             <TextBlock Text="세션" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource NavTextBrush}" VerticalAlignment="Center" />
             <TextBlock x:Name="SessionCountText" DockPanel.Dock="Right" Text="" FontSize="12" Foreground="{DynamicResource NavMutedBrush}" VerticalAlignment="Center" HorizontalAlignment="Right" />
           </DockPanel>
+          <TextBox x:Name="SessionSearchBox" DockPanel.Dock="Top" Margin="0,0,0,10" Padding="8,4"
+                   AutomationProperties.Name="세션 검색" TextChanged="SessionSearchBox_TextChanged" />
           <TreeView x:Name="SessionTree"
                     AutomationProperties.Name="세션 트리"
                     SelectedItemChanged="SessionTree_SelectedItemChanged"
@@ -214,6 +219,7 @@
                 <Separator />
                 <MenuItem x:Name="SessionDisconnectMenuItem" Header="연결 끊기" Click="SessionDisconnect_Click" AutomationProperties.Name="세션 연결 끊기" />
                 <MenuItem Header="세션 삭제" Click="SessionDelete_Click" AutomationProperties.Name="세션 삭제" />
+                <MenuItem Header="즐겨찾기" Click="SessionFavorite_Click" AutomationProperties.Name="즐겨찾기" />
               </ContextMenu>
             </TreeView.ContextMenu>
             <TreeView.ItemTemplate>

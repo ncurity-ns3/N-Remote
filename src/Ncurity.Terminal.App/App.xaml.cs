@@ -15,9 +15,16 @@ public partial class App : Application
         System.Windows.Forms.Application.SetUnhandledExceptionMode(System.Windows.Forms.UnhandledExceptionMode.CatchException);
         System.Windows.Forms.Application.ThreadException += (_, args) => WriteCrashEvidence("winforms-thread-exception.txt", args.Exception);
         DispatcherUnhandledException += OnDispatcherUnhandledException;
+        AppSettings.Current = AppSettings.Load();
         ThemeManager.LoadSavedMode();
         TerminalTheme.LoadSavedMode();
         ThemeManager.ApplySystemTheme();
+        if (UiLang.English)
+        {
+            var english = new CultureInfo("en-US");
+            CultureInfo.DefaultThreadCurrentCulture = english;
+            CultureInfo.DefaultThreadCurrentUICulture = english;
+        }
         base.OnStartup(e);
     }
 

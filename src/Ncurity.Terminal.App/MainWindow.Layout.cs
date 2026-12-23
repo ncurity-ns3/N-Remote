@@ -28,6 +28,7 @@ public partial class MainWindow
         pane.AddTabRequested += (_, _) => AddStartTab(pane);
         pane.TabActivated += async (_, tabId) => await ActivatePaneTabAsync(pane, tabId);
         pane.TabCloseRequested += async (_, tabId) => await ClosePaneTabAsync(pane, tabId);
+        pane.UndockRequested += async (_, tabId) => await UndockTabAsync(pane, tabId);
         pane.CommandRequested += async (_, _) =>
         {
             _commandPane = pane;
@@ -59,6 +60,56 @@ public partial class MainWindow
         if (_webEnv is not null)
             _ = pane.EnsureTerminalAsync(_webEnv, TerminalView_WebMessageReceived, TerminalView_KeyDown);
         return pane;
+    }
+
+    private async Task UndockTabAsync(SessionPaneView source, string tabId)
+    {
+        var tab = source.FindTab(tabId);
+        if (tab?.Session is null)
+        {
+            StatusText.Text = "연결된 탭만 창으로 분리할 수 있습니다.";
+            return;
+        }
+
+        source.TakeTab(tabId);
+        if (source.Tabs.Count == 0)
+        {
+            if (AllPanes().Count() == 1) source.AddStartTab();
+            else RemovePane(source);
+        }
+        RenderLayout();
+
+        var host = CreatePane();
+        host.InsertTab(tab);
+        var window = new Window
+        {
+            Title = tab.Title + " — NCURITY Terminal",
+            Width = 900,
+            Height = 620,
+            Owner = this,
+            Content = host,
+            Background = Background
+        };
+        window.Closed += async (_, _) =>
+        {
+            var moved = host.TakeTab(tab.Id);
+            if (moved is null) return;
+            var target = FocusedPane() ?? AllPanes().FirstOrDefault();
+            if (target is null)
+            {
+                EnsureLayout();
+                target = FocusedPane();
+            }
+            if (target is null) return;
+            target.InsertTab(moved);
+            RenderLayout();
+            await ShowPaneAsync(target);
+        };
+        window.Show();
+        if (_webEnv is not null)
+            await host.EnsureTerminalAsync(_webEnv, TerminalView_WebMessageReceived, TerminalView_KeyDown);
+        await ShowPaneAsync(host);
+        StatusText.Text = "탭을 창으로 분리했습니다. 연결은 유지됩니다.";
     }
 
     private void AddStartTab(SessionPaneView pane)

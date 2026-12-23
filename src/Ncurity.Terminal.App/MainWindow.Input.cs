@@ -320,6 +320,7 @@ public partial class MainWindow
             await DisconnectLiveAsync(live);
 
         _store.DeleteSession(session.Id);
+        CredentialVault.Delete(session.Id);
         _selectedSession = null;
         ReloadSessions();
         StatusText.Text = session.Name + " 세션을 삭제했습니다.";

@@ -30,6 +30,8 @@
     <Border DockPanel.Dock="Top" Background="{DynamicResource UiPanelBrush}" BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="0,0,0,1" Padding="16,12">
       <DockPanel>
         <Button DockPanel.Dock="Right" Content="터미널로" Click="BackToTerminal_Click" AutomationProperties.Name="터미널로" />
+        <Button DockPanel.Dock="Right" Content="SCP 받기" Click="ScpDownload_Click" Margin="0,0,8,0" AutomationProperties.Name="SCP 받기" />
+        <Button DockPanel.Dock="Right" Content="SCP 보내기" Click="ScpUpload_Click" Margin="0,0,8,0" AutomationProperties.Name="SCP 보내기" />
         <StackPanel>
           <TextBlock Text="SFTP" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource UiTextBrush}" />
           <TextBlock x:Name="SessionIdentityText" Margin="0,4,0,0" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource UiTextBrush}" AutomationProperties.Name="SFTP 연결 대상" />

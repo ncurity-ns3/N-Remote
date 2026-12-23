@@ -18,6 +18,7 @@ public sealed class SshShellConnection : IAsyncDisposable
 {
     private readonly SshClient _client;
     private RemoteProcess? _shell;
+    private readonly List<IDisposable> _forwards = [];
 
     private SshShellConnection(SshClient client, string fingerprint)
     {
@@ -42,6 +43,7 @@ public sealed class SshShellConnection : IAsyncDisposable
             Credentials = credentials,
             UserKnownHostsFilePaths = [],
             AutoReconnect = false,
+            Proxy = BuildProxy(request),
             HostAuthentication = (context, _) =>
             {
                 var fingerprint = context.ConnectionInfo.ServerKey.Key.SHA256FingerPrint;
@@ -95,6 +97,9 @@ public sealed class SshShellConnection : IAsyncDisposable
                 if (string.IsNullOrWhiteSpace(session.PrivateKeyPath))
                     throw new InvalidOperationException("Public-key session has no private key path.");
                 credentials.Add(new PrivateKeyCredential(session.PrivateKeyPath));
+                break;
+            case SessionAuthMethod.SshAgent:
+                credentials.Add(new SshAgentCredentials());
                 break;
             case SessionAuthMethod.KeyboardInteractive:
                 credentials.Add(CreateKeyboardInteractiveCredential(request));
@@ -197,6 +202,68 @@ public sealed class SshShellConnection : IAsyncDisposable
         return new SftpSession(sftp);
     }
 
+    public Task<RemoteProcess> ExecuteAsync(string command, CancellationToken cancellationToken = default) =>
+        _client.ExecuteAsync(command, cancellationToken);
+
+    public async Task StartConfiguredForwardsAsync(SessionProfile session, CancellationToken cancellationToken = default)
+    {
+        if (!string.IsNullOrWhiteSpace(session.LocalForward))
+        {
+            if (!ScpPath.TryParseForward(session.LocalForward, out var bindHost, out var bindPort, out var destHost, out var destPort))
+                throw new InvalidOperationException("로컬 포워딩은 8080:host:80 또는 127.0.0.1:8080:host:80 형식입니다.");
+            var local = await _client.StartForwardAsync(
+                new System.Net.IPEndPoint(ParseBindAddress(bindHost), bindPort),
+                new RemoteHostEndPoint(destHost, destPort),
+                cancellationToken).ConfigureAwait(false);
+            _forwards.Add(local);
+        }
+
+        if (!string.IsNullOrWhiteSpace(session.RemoteForward))
+        {
+            if (!ScpPath.TryParseForward(session.RemoteForward, out var bindHost, out var bindPort, out var destHost, out var destPort))
+                throw new InvalidOperationException("원격 포워딩은 8080:host:80 또는 127.0.0.1:8080:host:80 형식입니다.");
+            var remote = await _client.StartRemoteForwardAsync(
+                new RemoteHostEndPoint(bindHost, bindPort),
+                new System.Net.IPEndPoint(ParseBindAddress(destHost), destPort),
+                cancellationToken).ConfigureAwait(false);
+            _forwards.Add(remote);
+        }
+    }
+
+    private static Proxy? BuildProxy(SshConnectRequest request)
+    {
+        var session = request.Session;
+        Proxy? proxy = null;
+        if (!string.IsNullOrWhiteSpace(session.ProxyHost) && session.ProxyPort is >= 1 and <= 65535)
+            proxy = new HttpConnectProxy(session.ProxyHost.Trim(), session.ProxyPort);
+
+        if (!string.IsNullOrWhiteSpace(session.JumpHost))
+        {
+            var jumpUser = string.IsNullOrWhiteSpace(session.JumpUsername) ? session.Username : session.JumpUsername.Trim();
+            var jumpPort = session.JumpPort is >= 1 and <= 65535 ? session.JumpPort : 22;
+            var jumpSettings = new SshClientSettings($"{jumpUser}@{session.JumpHost.Trim()}:{jumpPort}")
+            {
+                Credentials = BuildCredentials(request),
+                UserKnownHostsFilePaths = [],
+                AutoReconnect = false,
+                HostAuthentication = (_, _) => ValueTask.FromResult(request.AcceptUnknownHostKey)
+            };
+            var jump = new SshProxy(jumpSettings);
+            proxy = proxy is null ? jump : Proxy.Chain(proxy, jump);
+        }
+
+        return proxy;
+    }
+
+    private static System.Net.IPAddress ParseBindAddress(string host)
+    {
+        if (string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase))
+            return System.Net.IPAddress.Loopback;
+        if (System.Net.IPAddress.TryParse(host, out var address))
+            return address;
+        throw new InvalidOperationException("포워딩 주소는 IP 또는 localhost여야 합니다.");
+    }
+
     public async Task<string> ReadUntilAsync(string marker, TimeSpan timeout, CancellationToken cancellationToken = default)
     {
         if (_shell is null) throw new InvalidOperationException("Shell is not open.");
@@ -227,6 +294,9 @@ public sealed class SshShellConnection : IAsyncDisposable
             _shell.Dispose();
             _shell = null;
         }
+        foreach (var forward in _forwards)
+            forward.Dispose();
+        _forwards.Clear();
         _client.Dispose();
         IsConnected = false;
         await ValueTask.CompletedTask;

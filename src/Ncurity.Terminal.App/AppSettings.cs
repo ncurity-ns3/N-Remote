@@ -1,0 +1,38 @@
+using System.IO;
+using System.Text.Json;
+
+namespace Ncurity.Terminal.App;
+
+internal sealed class AppSettings
+{
+    public bool PrivacyMode { get; set; }
+    public string Language { get; set; } = "ko";
+    public bool AllowOscClipboard { get; set; }
+
+    private static readonly string StorePath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "NCURITY Terminal",
+        "settings.json");
+
+    public static AppSettings Current { get; set; } = Load();
+
+    public static AppSettings Load()
+    {
+        try
+        {
+            if (!File.Exists(StorePath)) return new AppSettings();
+            return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(StorePath)) ?? new AppSettings();
+        }
+        catch
+        {
+            return new AppSettings();
+        }
+    }
+
+    public static void Save(AppSettings settings)
+    {
+        Current = settings;
+        Directory.CreateDirectory(Path.GetDirectoryName(StorePath)!);
+        File.WriteAllText(StorePath, JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }));
+    }
+}

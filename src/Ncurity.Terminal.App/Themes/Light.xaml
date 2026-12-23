@@ -15,14 +15,14 @@
   <SolidColorBrush x:Key="NavBackgroundBrush" Color="#F7F9FC" />
   <SolidColorBrush x:Key="NavTextBrush" Color="#15202B" />
   <SolidColorBrush x:Key="NavMutedBrush" Color="#5B6B7C" />
-  <SolidColorBrush x:Key="ShellWellBrush" Color="#10161C" />
-  <SolidColorBrush x:Key="TabBarBackgroundBrush" Color="#3A4450" />
-  <SolidColorBrush x:Key="TabGrayBrush" Color="#5C6772" />
-  <SolidColorBrush x:Key="TabGrayActiveBrush" Color="#7A8692" />
-  <SolidColorBrush x:Key="TabBarTextBrush" Color="#F3F6FA" />
-  <SolidColorBrush x:Key="TerminalBackgroundBrush" Color="#10161C" />
-  <SolidColorBrush x:Key="TerminalTextBrush" Color="#E8EEF4" />
-  <SolidColorBrush x:Key="TerminalMutedBrush" Color="#93A4B5" />
-  <SolidColorBrush x:Key="CommandFieldBrush" Color="#18212A" />
-  <SolidColorBrush x:Key="CommandFieldBorderBrush" Color="#2A3846" />
+  <SolidColorBrush x:Key="ShellWellBrush" Color="#F7F9FA" />
+  <SolidColorBrush x:Key="TabBarBackgroundBrush" Color="#E8EEF6" />
+  <SolidColorBrush x:Key="TabGrayBrush" Color="#D7E0EA" />
+  <SolidColorBrush x:Key="TabGrayActiveBrush" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="TabBarTextBrush" Color="#15202B" />
+  <SolidColorBrush x:Key="TerminalBackgroundBrush" Color="#F7F9FA" />
+  <SolidColorBrush x:Key="TerminalTextBrush" Color="#1B2830" />
+  <SolidColorBrush x:Key="TerminalMutedBrush" Color="#5B6B7C" />
+  <SolidColorBrush x:Key="CommandFieldBrush" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="CommandFieldBorderBrush" Color="#D7E0EA" />
 </ResourceDictionary>

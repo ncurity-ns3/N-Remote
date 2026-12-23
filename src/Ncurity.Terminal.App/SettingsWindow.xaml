@@ -47,6 +47,13 @@
           </StackPanel>
         </Border>
 
+        <TextBlock Text="언어와 보호" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource UiTextBrush}" Margin="0,16,0,6" />
+        <ComboBox x:Name="LanguageCombo" Margin="0,0,0,8" SelectionChanged="LanguageCombo_SelectionChanged" AutomationProperties.Name="언어 선택">
+          <ComboBoxItem Content="한국어" Tag="ko" />
+          <ComboBoxItem Content="English" Tag="en" />
+        </ComboBox>
+        <CheckBox x:Name="PrivacyCheck" Content="개인정보 보호 모드" Margin="0,0,0,12" Checked="Privacy_Changed" Unchecked="Privacy_Changed" AutomationProperties.Name="개인정보 보호 모드" />
+
         <TextBlock Text="단축키" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource UiTextBrush}" Margin="0,16,0,6" AutomationProperties.Name="단축키" />
         <TextBlock Text="항목을 고른 뒤 새 키 조합을 누르십시오. 바꾼 단축키는 바로 저장됩니다."
                    TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{DynamicResource UiMutedBrush}" />

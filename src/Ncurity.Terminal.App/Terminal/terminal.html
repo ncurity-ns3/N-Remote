@@ -78,6 +78,10 @@
     term.onData(function (data) {
       post({ type: "input", data: data });
     });
+    try {
+      term.parser.registerOscHandler(52, function () { return true; });
+    } catch (e) {
+    }
     term.onResize(function (size) {
       post({ type: "resize", cols: size.cols, rows: size.rows });
     });

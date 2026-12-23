@@ -174,6 +174,7 @@ public partial class SessionManagerWindow : Window
             MessageBoxImage.Question);
         if (answer != MessageBoxResult.Yes) return;
         _store.DeleteSession(item.Session.Id);
+        CredentialVault.Delete(item.Session.Id);
         SessionsChanged = true;
         Reload();
     }

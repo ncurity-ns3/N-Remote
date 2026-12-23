@@ -17,8 +17,17 @@ try
     TestSessionStore(log, dbPath);
     TestFolderDelete(log, Path.Combine(work, "folder-delete.db"));
     TestNoAutoConnect(log, dbPath);
-    await TestShellAsync(log, dbPath);
-    await TestHostKeyChangeAsync(log, dbPath);
+    TestSessionExtras(log, Path.Combine(work, "extras.db"));
+    TestScpPath(log);
+    try
+    {
+        await TestShellAsync(log, dbPath);
+        await TestHostKeyChangeAsync(log, dbPath);
+    }
+    catch (Exception ex)
+    {
+        log.Fail("ssh-local-server", ex.Message);
+    }
     TestNonLocalRejected(log);
 }
 catch (Exception ex)
@@ -166,6 +175,51 @@ static void TestFolderDelete(CheckLog log, string dbPath)
         && store.ListSessionsInFolder("기본").Count == 0
         && store.ListSessions().Any(s => s.Id == "keep"),
         "count=" + store.ListSessions().Count);
+}
+
+static void TestSessionExtras(CheckLog log, string dbPath)
+{
+    using var store = new SqliteTerminalStore(dbPath);
+    var now = DateTimeOffset.UtcNow;
+    store.SaveSession(new SessionProfile
+    {
+        Id = "fav",
+        Name = "즐겨찾기 세션",
+        Folder = "현장",
+        Host = "127.0.0.1",
+        Port = 2222,
+        Username = "ncuritytest",
+        Favorite = true,
+        Encoding = "cp949",
+        JumpHost = "127.0.0.1",
+        JumpPort = 2222,
+        AuthMethod = SessionAuthMethod.SshAgent,
+        CreatedUtc = now,
+        UpdatedUtc = now
+    });
+    var loaded = store.ListSessions().Single(s => s.Id == "fav");
+    log.Expect("session-favorite-encoding-jump",
+        loaded.Favorite && loaded.Encoding == "cp949" && loaded.JumpHost == "127.0.0.1" && loaded.AuthMethod == SessionAuthMethod.SshAgent,
+        loaded.Encoding + " " + loaded.JumpHost);
+    store.SetFavorite("fav", false);
+    log.Expect("session-favorite-toggle", !store.ListSessions().Single(s => s.Id == "fav").Favorite, "favorite=false");
+    var json = store.ExportSessionsJson();
+    log.Expect("session-export-no-password", !json.Contains("password", StringComparison.OrdinalIgnoreCase), "export-bytes=" + json.Length);
+    using var imported = new SqliteTerminalStore(Path.Combine(Path.GetDirectoryName(dbPath)!, "import.db"));
+    var count = imported.ImportSessionsJson(json);
+    log.Expect("session-import-roundtrip", count == 1 && imported.ListSessions().Any(s => s.Name == "즐겨찾기 세션"), "count=" + count);
+    var columns = store.SessionColumnNames();
+    log.Expect("sqlite-no-password-column-extras", columns.All(c => !c.Contains("password", StringComparison.OrdinalIgnoreCase)), string.Join(",", columns));
+}
+
+static void TestScpPath(CheckLog log)
+{
+    log.Expect("scp-quote-plain", ScpPath.QuoteRemote("/tmp/a b") == "'/tmp/a b'", ScpPath.QuoteRemote("/tmp/a b"));
+    var rejected = false;
+    try { ScpPath.QuoteRemote("bad\npath"); }
+    catch (InvalidOperationException) { rejected = true; }
+    log.Expect("scp-quote-rejects-newline", rejected, "newline");
+    log.Expect("forward-parse", ScpPath.TryParseForward("8080:127.0.0.1:80", out _, out var bind, out var dest, out var destPort) && bind == 8080 && dest == "127.0.0.1" && destPort == 80, "8080");
 }
 
 static void TestNoAutoConnect(CheckLog log, string dbPath)

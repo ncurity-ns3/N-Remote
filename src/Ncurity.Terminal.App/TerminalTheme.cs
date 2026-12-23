@@ -137,7 +137,7 @@ internal static class TerminalTheme
     public static TerminalThemeMode EffectiveMode()
     {
         if (Mode != TerminalThemeMode.FollowChrome) return Mode;
-        return TerminalThemeMode.Dark;
+        return ThemeManager.IsChromeLight() ? TerminalThemeMode.Light : TerminalThemeMode.Dark;
     }
 
     public static void LoadSavedMode()

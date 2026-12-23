@@ -11,6 +11,7 @@ public partial class SftpPane : UserControl
 {
     private readonly SftpSession _sftp;
     private readonly SessionProfile _profile;
+    private readonly SshShellConnection? _ssh;
     private string _localPath;
     private string _remotePath = ".";
     private Point _dragStart;
@@ -24,11 +25,12 @@ public partial class SftpPane : UserControl
         set { }
     }
 
-    public SftpPane(SftpSession sftp, string localPath, bool allowBackToTerminal, SessionProfile profile)
+    public SftpPane(SftpSession sftp, string localPath, bool allowBackToTerminal, SessionProfile profile, SshShellConnection? ssh = null)
     {
         InitializeComponent();
         _sftp = sftp;
         _profile = profile;
+        _ssh = ssh;
         _localPath = localPath;
         SessionIdentityText.Text = profile.Name + "    " + profile.Username + "@" + profile.Host + ":" + profile.Port;
         Loaded += async (_, _) => await RefreshAsync();
@@ -41,6 +43,58 @@ public partial class SftpPane : UserControl
     public SftpSession Session => _sftp;
 
     private void BackToTerminal_Click(object sender, RoutedEventArgs e) => BackToTerminalRequested?.Invoke(this, EventArgs.Empty);
+
+    private async void ScpUpload_Click(object sender, RoutedEventArgs e)
+    {
+        if (_ssh is null)
+        {
+            StatusText.Text = "SCP는 SSH 연결에서만 사용할 수 있습니다.";
+            return;
+        }
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "SCP로 보낼 파일", CheckFileExists = true };
+        if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+        try
+        {
+            var remote = SftpSession.Combine(_remotePath, Path.GetFileName(dialog.FileName));
+            await ScpTransfer.UploadAsync(_ssh, dialog.FileName, remote);
+            StatusText.Text = "SCP로 보냈습니다: " + Path.GetFileName(dialog.FileName);
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "SCP 보내기 실패: " + ex.Message;
+        }
+    }
+
+    private async void ScpDownload_Click(object sender, RoutedEventArgs e)
+    {
+        if (_ssh is null)
+        {
+            StatusText.Text = "SCP는 SSH 연결에서만 사용할 수 있습니다.";
+            return;
+        }
+        if (RemoteList.SelectedItem is not FileItem { IsDirectory: false, IsRemote: true } item)
+        {
+            StatusText.Text = "받을 원격 파일을 선택하십시오.";
+            return;
+        }
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "SCP로 받을 위치",
+            FileName = Path.GetFileName(item.Path.TrimEnd('/'))
+        };
+        if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+        try
+        {
+            await ScpTransfer.DownloadAsync(_ssh, item.Path, dialog.FileName);
+            StatusText.Text = "SCP로 받았습니다: " + Path.GetFileName(dialog.FileName);
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "SCP 받기 실패: " + ex.Message;
+        }
+    }
 
     private async Task RefreshAsync()
     {

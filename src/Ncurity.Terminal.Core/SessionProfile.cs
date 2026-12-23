@@ -5,7 +5,8 @@ public enum SessionAuthMethod
     Password = 0,
     PublicKey = 1,
     KeyboardInteractive = 2,
-    KeyboardInteractiveThenPassword = 3
+    KeyboardInteractiveThenPassword = 3,
+    SshAgent = 4
 }
 
 public enum SessionProtocol
@@ -32,6 +33,15 @@ public sealed class SessionProfile
     public SessionProtocol Protocol { get; init; } = SessionProtocol.Ssh;
     public string SerialPort { get; init; } = "";
     public int BaudRate { get; init; } = 19200;
+    public bool Favorite { get; init; }
+    public string Encoding { get; init; } = "utf-8";
+    public string JumpHost { get; init; } = "";
+    public int JumpPort { get; init; } = 22;
+    public string JumpUsername { get; init; } = "";
+    public string ProxyHost { get; init; } = "";
+    public int ProxyPort { get; init; }
+    public string LocalForward { get; init; } = "";
+    public string RemoteForward { get; init; } = "";
     public DateTimeOffset CreatedUtc { get; init; }
     public DateTimeOffset UpdatedUtc { get; init; }
 }

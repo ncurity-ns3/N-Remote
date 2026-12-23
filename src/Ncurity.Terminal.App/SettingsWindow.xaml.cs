@@ -17,6 +17,8 @@ public partial class SettingsWindow : Window
         SelectTerminalTheme();
         RefreshTerminalPreview();
         ReloadShortcuts();
+        LanguageCombo.SelectedIndex = UiLang.English ? 1 : 0;
+        PrivacyCheck.IsChecked = AppSettings.Current.PrivacyMode;
         ShortcutList.SelectionChanged += (_, _) =>
         {
             if (ShortcutList.SelectedItem is ShortcutRow row)
@@ -114,5 +116,22 @@ public partial class SettingsWindow : Window
         TerminalThemeName.Text = palette.Name;
         TerminalPreviewBorder.Background = new SolidColorBrush(palette.BackgroundColor);
         TerminalPreviewText.Foreground = new SolidColorBrush(palette.ForegroundColor);
+    }
+
+    private void LanguageCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_ready) return;
+        if (LanguageCombo.SelectedItem is not ComboBoxItem { Tag: string tag }) return;
+        var settings = AppSettings.Current;
+        settings.Language = tag;
+        AppSettings.Save(settings);
+    }
+
+    private void Privacy_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        var settings = AppSettings.Current;
+        settings.PrivacyMode = PrivacyCheck.IsChecked == true;
+        AppSettings.Save(settings);
     }
 }
