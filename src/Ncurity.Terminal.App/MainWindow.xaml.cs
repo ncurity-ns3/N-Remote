@@ -54,6 +54,7 @@ public partial class MainWindow : Window
         ApplyTitleBarTheme();
         SyncThemeMenuChecks();
         ApplyTerminalChrome();
+        ApplyBroadcastIndicators();
         _ = ApplyTerminalThemeAsync();
         if (saved && _store is not null)
         {
@@ -120,6 +121,7 @@ public partial class MainWindow : Window
         ApplyTitleBarTheme();
         SyncThemeMenuChecks();
         ApplyTerminalChrome();
+        ApplyBroadcastIndicators();
         _ = ApplyTerminalThemeAsync();
         StatusText.Text = mode switch
         {
@@ -134,6 +136,7 @@ public partial class MainWindow : Window
         TerminalTheme.SetMode(mode);
         SyncThemeMenuChecks();
         ApplyTerminalChrome();
+        ApplyBroadcastIndicators();
         _ = ApplyTerminalThemeAsync();
         StatusText.Text = "세션 탭 테마: " + TerminalTheme.CurrentPalette().Name;
     }
@@ -1164,16 +1167,31 @@ public partial class MainWindow : Window
         foreach (var pane in AllPanes())
             pane.SetBroadcastOn(_broadcastOn);
         BroadcastButton.Content = _broadcastOn ? "모든 세션으로 보내기 켜짐" : "모든 세션으로 보내기";
+        var look = BroadcastLook.ForChrome();
         BroadcastButton.Background = _broadcastOn
-            ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xF5, 0xC5, 0x18))
+            ? FreezeBrush(look.Fill)
             : (System.Windows.Media.Brush)FindResource("UiElevatedBrush");
         BroadcastButton.BorderBrush = _broadcastOn
-            ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x8A, 0x6A, 0x00))
+            ? FreezeBrush(look.Border)
             : (System.Windows.Media.Brush)FindResource("UiBorderBrush");
         BroadcastButton.Foreground = _broadcastOn
-            ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x1A, 0x14, 0x00))
+            ? FreezeBrush(look.Text)
             : (System.Windows.Media.Brush)FindResource("UiTextBrush");
         BroadcastButton.FontWeight = _broadcastOn ? FontWeights.Bold : FontWeights.SemiBold;
+        BroadcastBar.Background = FreezeBrush(look.Fill);
+        BroadcastBar.BorderBrush = FreezeBrush(look.Border);
+        BroadcastBarTitle.Foreground = FreezeBrush(look.Text);
+        BroadcastTargetsText.Foreground = FreezeBrush(look.Text);
+        BroadcastOffButton.Background = FreezeBrush(look.ButtonFill);
+        BroadcastOffButton.Foreground = FreezeBrush(look.ButtonText);
+        BroadcastOffButton.BorderBrush = FreezeBrush(look.ButtonFill);
+    }
+
+    private static System.Windows.Media.SolidColorBrush FreezeBrush(System.Windows.Media.Color color)
+    {
+        var brush = new System.Windows.Media.SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
     }
 
     private List<ILiveTerminalSession> BroadcastTargets() =>

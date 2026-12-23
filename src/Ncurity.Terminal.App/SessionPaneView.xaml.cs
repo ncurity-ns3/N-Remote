@@ -22,6 +22,8 @@ internal partial class SessionPaneView : UserControl
     private Brush _tabText = Brushes.Black;
     private Brush _tabButtonText = Brushes.Black;
     private Brush _tabBorder = Brushes.Gray;
+    private TerminalPalette _sessionPalette = TerminalTheme.Light;
+    private bool _broadcastOn;
 
     public SessionPaneView()
     {
@@ -193,7 +195,9 @@ internal partial class SessionPaneView : UserControl
         Background = background;
         StartSurface.Background = background;
         Terminal.DefaultBackgroundColor = drawing;
+        _sessionPalette = palette;
         ApplyTabChrome(palette);
+        ApplyBroadcastLook();
         ApplyStartText(StartSurface, palette);
         var fieldText = ThemeManager.IsChromeLight()
             ? Color.FromRgb(0x1B, 0x28, 0x30)
@@ -229,7 +233,17 @@ internal partial class SessionPaneView : UserControl
 
     public void SetBroadcastOn(bool on)
     {
+        _broadcastOn = on;
         BroadcastBanner.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        ApplyBroadcastLook();
+    }
+
+    private void ApplyBroadcastLook()
+    {
+        var look = BroadcastLook.ForSession(_sessionPalette);
+        BroadcastBanner.Background = Freeze(look.Fill);
+        BroadcastBanner.BorderBrush = Freeze(look.Border);
+        BroadcastBannerText.Foreground = Freeze(look.Text);
     }
 
     private void ApplyTabBarButtons(DependencyObject root)

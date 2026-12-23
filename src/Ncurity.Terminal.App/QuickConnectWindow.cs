@@ -36,11 +36,12 @@ internal sealed class QuickConnectWindow : Window
             _ => "RDP 새 연결"
         };
         Width = 420;
-        Height = protocol switch
+        SizeToContent = SizeToContent.Height;
+        MinHeight = protocol switch
         {
-            SessionProtocol.Rdp => 460,
-            SessionProtocol.Serial => 300,
-            _ => 560
+            SessionProtocol.Rdp => 420,
+            SessionProtocol.Serial => 280,
+            _ => 360
         };
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ResizeMode = ResizeMode.NoResize;
@@ -168,11 +169,19 @@ internal sealed class QuickConnectWindow : Window
         connect.Click += (_, _) => Accept();
         SetTab(connect, tab++);
         SetTab(cancel, tab);
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(16, 0, 16, 16)
+        };
         buttons.Children.Add(connect);
         buttons.Children.Add(cancel);
-        panel.Children.Add(buttons);
-        Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var root = new DockPanel();
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        root.Children.Add(buttons);
+        root.Children.Add(panel);
+        Content = root;
         Loaded += (_, _) =>
         {
             if (_protocol == SessionProtocol.Serial) _comBox.Focus();
@@ -297,6 +306,8 @@ internal sealed class QuickConnectWindow : Window
         _keyPanel.Visibility = publicKey ? Visibility.Visible : Visibility.Collapsed;
         _passwordBox.IsTabStop = needsPassword;
         _keyPathBox.IsTabStop = publicKey;
+        InvalidateMeasure();
+        UpdateLayout();
     }
 
     private void BrowseKey()
