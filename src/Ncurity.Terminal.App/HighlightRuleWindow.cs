@@ -23,13 +23,16 @@ internal sealed class HighlightRuleWindow : Window
         _number = existing?.Number ?? number;
         Title = existing is null ? "하이라이트 규칙 추가" : "하이라이트 규칙 편집";
         Width = 420;
-        Height = 400;
+        SizeToContent = SizeToContent.Height;
+        MinHeight = 460;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ResizeMode = ResizeMode.NoResize;
         Background = (Brush)Application.Current.FindResource("UiPanelBrush");
+        Foreground = (Brush)Application.Current.FindResource("UiTextBrush");
         System.Windows.Automation.AutomationProperties.SetName(this, Title);
 
-        var panel = new StackPanel { Margin = new Thickness(16) };
+        var root = new DockPanel { Margin = new Thickness(16) };
+        var panel = new StackPanel();
         panel.Children.Add(Label("키워드"));
         _keywordBox = Field(existing?.Keyword ?? "");
         System.Windows.Automation.AutomationProperties.SetName(_keywordBox, "하이라이트 키워드");
@@ -70,29 +73,35 @@ internal sealed class HighlightRuleWindow : Window
 
         var ok = new Button
         {
-            Width = 80,
+            Content = "확인",
+            MinWidth = 88,
+            Height = 34,
             Margin = new Thickness(0, 0, 8, 0),
             IsDefault = true,
-            Foreground = (Brush)Application.Current.FindResource("UiTextBrush"),
-            Background = (Brush)Application.Current.FindResource("UiElevatedBrush"),
-            Content = new TextBlock { Text = "확인", Foreground = (Brush)Application.Current.FindResource("UiTextBrush") }
+            Style = (Style)Application.Current.FindResource("PrimaryButton")
         };
         var cancel = new Button
         {
-            Width = 80,
-            IsCancel = true,
-            Foreground = (Brush)Application.Current.FindResource("UiTextBrush"),
-            Background = (Brush)Application.Current.FindResource("UiElevatedBrush"),
-            Content = new TextBlock { Text = "취소", Foreground = (Brush)Application.Current.FindResource("UiTextBrush") }
+            Content = "취소",
+            MinWidth = 88,
+            Height = 34,
+            IsCancel = true
         };
         System.Windows.Automation.AutomationProperties.SetName(ok, "하이라이트 규칙 확인");
         System.Windows.Automation.AutomationProperties.SetName(cancel, "하이라이트 규칙 취소");
         ok.Click += (_, _) => Accept();
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 16, 0, 0)
+        };
         buttons.Children.Add(ok);
         buttons.Children.Add(cancel);
-        panel.Children.Add(buttons);
-        Content = panel;
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        root.Children.Add(buttons);
+        root.Children.Add(panel);
+        Content = root;
         Loaded += (_, _) => _keywordBox.Focus();
     }
 
