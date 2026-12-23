@@ -24,6 +24,11 @@
             <Path Data="{StaticResource IconSessions}" Style="{StaticResource MenuStrokeIcon}" />
           </MenuItem.Icon>
         </MenuItem>
+        <MenuItem Header="SSH 연결" Click="SshQuickConnect_Click" AutomationProperties.Name="SSH 연결">
+          <MenuItem.Icon>
+            <Path Data="{StaticResource IconSessions}" Style="{StaticResource MenuStrokeIcon}" />
+          </MenuItem.Icon>
+        </MenuItem>
         <MenuItem Header="세션 가져오기" Click="ImportSessions_Click" AutomationProperties.Name="세션 가져오기" />
         <MenuItem Header="세션 내보내기" Click="ExportSessions_Click" AutomationProperties.Name="세션 내보내기" />
         <Separator />
@@ -71,7 +76,7 @@
             <Path Data="{StaticResource IconSessions}" Style="{StaticResource MenuStrokeIcon}" />
           </MenuItem.Icon>
         </MenuItem>
-        <MenuItem Header="SSH" Click="SshQuickConnect_Click" AutomationProperties.Name="SSH">
+        <MenuItem Header="SSH 연결" Click="SshQuickConnect_Click" AutomationProperties.Name="SSH 연결">
           <MenuItem.Icon>
             <Path Data="{StaticResource IconSessions}" Style="{StaticResource MenuStrokeIcon}" />
           </MenuItem.Icon>

@@ -67,6 +67,7 @@ internal static class KeyboardInteractiveWindow
             else
             {
                 var box = new PasswordBox { MinHeight = 34, Padding = new Thickness(10, 6, 10, 6) };
+                PasswordTab.Enable(box);
                 System.Windows.Automation.AutomationProperties.SetName(box, "Keyboard Interactive 비밀번호");
                 panel.Children.Add(box);
                 boxes.Add(box);

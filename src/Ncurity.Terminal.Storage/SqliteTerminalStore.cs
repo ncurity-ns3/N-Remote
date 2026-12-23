@@ -366,6 +366,26 @@ public sealed class SqliteTerminalStore : IDisposable
         tx.Commit();
     }
 
+    public void DeleteHighlightProfile(string profileId)
+    {
+        using var tx = _connection.BeginTransaction();
+        using (var deleteRules = _connection.CreateCommand())
+        {
+            deleteRules.Transaction = tx;
+            deleteRules.CommandText = "DELETE FROM highlight_rules WHERE profile_id=$id;";
+            deleteRules.Parameters.AddWithValue("$id", profileId);
+            deleteRules.ExecuteNonQuery();
+        }
+        using (var deleteProfile = _connection.CreateCommand())
+        {
+            deleteProfile.Transaction = tx;
+            deleteProfile.CommandText = "DELETE FROM highlight_profiles WHERE id=$id;";
+            deleteProfile.Parameters.AddWithValue("$id", profileId);
+            deleteProfile.ExecuteNonQuery();
+        }
+        tx.Commit();
+    }
+
     public IReadOnlyList<(string Id, string Name)> ListHighlightProfiles()
     {
         using var cmd = _connection.CreateCommand();

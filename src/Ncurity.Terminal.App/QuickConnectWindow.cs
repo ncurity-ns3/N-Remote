@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using Ncurity.Terminal;
 
 namespace Ncurity.Terminal.App;
@@ -33,6 +34,7 @@ internal sealed class QuickConnectWindow : Window
         ResizeMode = ResizeMode.NoResize;
         Background = (System.Windows.Media.Brush)Application.Current.FindResource("UiPanelBrush");
         System.Windows.Automation.AutomationProperties.SetName(this, Title);
+        KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Cycle);
 
         var panel = new StackPanel { Margin = new Thickness(16) };
         panel.Children.Add(new TextBlock
@@ -47,6 +49,7 @@ internal sealed class QuickConnectWindow : Window
         _portBox = Field(protocol == SessionProtocol.Rdp ? "3389" : "22");
         _userBox = Field("");
         _passwordBox = new PasswordBox { Margin = new Thickness(0, 0, 0, 8) };
+        PasswordTab.Enable(_passwordBox);
         _baudBox = new ComboBox { Margin = new Thickness(0, 0, 0, 8) };
         foreach (var baud in SerialPortCatalog.SupportedBaudRates)
             _baudBox.Items.Add(baud.ToString());
@@ -57,12 +60,15 @@ internal sealed class QuickConnectWindow : Window
         System.Windows.Automation.AutomationProperties.SetName(_passwordBox, "비밀번호");
         System.Windows.Automation.AutomationProperties.SetName(_baudBox, "Baudrate");
 
+        var tab = 0;
         if (protocol == SessionProtocol.Serial)
         {
             panel.Children.Add(Label("COM 포트 번호"));
             panel.Children.Add(_hostBox);
             panel.Children.Add(Label("Baudrate"));
             panel.Children.Add(_baudBox);
+            SetTab(_hostBox, tab++);
+            SetTab(_baudBox, tab++);
         }
         else
         {
@@ -70,12 +76,16 @@ internal sealed class QuickConnectWindow : Window
             panel.Children.Add(_hostBox);
             panel.Children.Add(Label("Port"));
             panel.Children.Add(_portBox);
+            SetTab(_hostBox, tab++);
+            SetTab(_portBox, tab++);
             if (protocol == SessionProtocol.Rdp)
             {
                 panel.Children.Add(Label("ID"));
                 panel.Children.Add(_userBox);
                 panel.Children.Add(Label("비밀번호"));
                 panel.Children.Add(_passwordBox);
+                SetTab(_userBox, tab++);
+                SetTab(_passwordBox, tab++);
             }
         }
 
@@ -90,7 +100,10 @@ internal sealed class QuickConnectWindow : Window
         var connect = new Button { Content = "연결", Width = 80, Margin = new Thickness(0, 0, 8, 0), IsDefault = true };
         var cancel = new Button { Content = "취소", Width = 80, IsCancel = true };
         System.Windows.Automation.AutomationProperties.SetName(connect, "연결");
+        System.Windows.Automation.AutomationProperties.SetName(cancel, "취소");
         connect.Click += (_, _) => Accept();
+        SetTab(connect, tab++);
+        SetTab(cancel, tab);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         buttons.Children.Add(connect);
         buttons.Children.Add(cancel);
@@ -208,4 +221,10 @@ internal sealed class QuickConnectWindow : Window
         Text = text,
         Margin = new Thickness(0, 0, 0, 8)
     };
+
+    private static void SetTab(Control control, int index)
+    {
+        control.IsTabStop = true;
+        KeyboardNavigation.SetTabIndex(control, index);
+    }
 }

@@ -12,6 +12,8 @@ internal static class HighlightProfileLoader
         ImportIfPresent(store, AppPaths.SampleHighlightPath, "sample-original", "Sample Original");
         if (!store.ListHighlightProfiles().Any(p => p.Id == "highlight-off"))
             store.SaveHighlightProfile(HighlightProfiles.Off());
+        if (!store.ListHighlightProfiles().Any(p => p.Id == HighlightProfiles.UserProfileId))
+            store.SaveHighlightProfile(HighlightProfiles.UserCustom());
     }
 
     public static string ActiveProfilePath =>

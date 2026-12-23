@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Ncurity.Terminal;
 
-public sealed record HighlightSpan(int Start, int Length, string Keyword, string ColorHex);
+public sealed record HighlightSpan(int Start, int Length, string Keyword, string ColorHex, string? BackgroundHex);
 
 /// <summary>
 /// Matches imported highlight rules against visible text.
@@ -21,7 +21,7 @@ public sealed class HighlightEngine
         var palette = ParsePalette(profile.Colors);
         _rules = profile.Rules
             .Where(r => r.Enable == "1")
-            .Select(r => new CompiledRule(r, ColorFor(r.TextColorIndex, palette)))
+            .Select(r => new CompiledRule(r, ResolveColor(r.TextColorIndex, palette), ResolveBackground(r, palette)))
             .OrderByDescending(r => r.Keyword.Length)
             .ToList();
     }
@@ -56,7 +56,7 @@ public sealed class HighlightEngine
             if (!Overlaps(taken, idx, len))
             {
                 Mark(taken, idx, len);
-                spans.Add(new HighlightSpan(map[idx], map[idx + len - 1] - map[idx] + 1, rule.Keyword, rule.ColorHex));
+                spans.Add(new HighlightSpan(map[idx], map[idx + len - 1] - map[idx] + 1, rule.Keyword, rule.ColorHex, rule.BackgroundHex));
             }
             start = idx + 1;
         }
@@ -83,7 +83,7 @@ public sealed class HighlightEngine
                 if (!match.Success || match.Length == 0) continue;
                 if (Overlaps(taken, match.Index, match.Length)) continue;
                 Mark(taken, match.Index, match.Length);
-                spans.Add(new HighlightSpan(map[match.Index], map[match.Index + match.Length - 1] - map[match.Index] + 1, rule.Keyword, rule.ColorHex));
+                spans.Add(new HighlightSpan(map[match.Index], map[match.Index + match.Length - 1] - map[match.Index] + 1, rule.Keyword, rule.ColorHex, rule.BackgroundHex));
             }
         }
         catch (RegexMatchTimeoutException)
@@ -128,8 +128,65 @@ public sealed class HighlightEngine
         return colors.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     }
 
-    private static string ColorFor(string textColorIndex, string[] palette)
+    public static string ResolveColor(string textColorIndex, string colors)
+        => ResolveColor(textColorIndex, ParsePalette(colors));
+
+    public static string EnsureContrast(string foreground, string background)
     {
+        if (!TryHexColor(foreground, out var fg) || !TryHexColor(background, out var bg))
+            return foreground;
+        if (ContrastRatio(fg, bg) >= 3.0) return fg;
+        return RelativeLuminance(bg) > 0.55 ? Darken(fg) : Lighten(fg);
+    }
+
+    private static string? ResolveBackground(HighlightRule rule, string[] palette)
+    {
+        if (rule.TermBackColor == "1") return null;
+        if (string.IsNullOrWhiteSpace(rule.BackColorIndex)) return null;
+        return ResolveColor(rule.BackColorIndex, palette);
+    }
+
+    private static double ContrastRatio(string first, string second)
+    {
+        var lighter = Math.Max(RelativeLuminance(first), RelativeLuminance(second));
+        var darker = Math.Min(RelativeLuminance(first), RelativeLuminance(second));
+        return (lighter + 0.05) / (darker + 0.05);
+    }
+
+    private static double RelativeLuminance(string hex)
+    {
+        static double Channel(int value)
+        {
+            var c = value / 255.0;
+            return c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+        }
+
+        var r = Convert.ToInt32(hex.Substring(1, 2), 16);
+        var g = Convert.ToInt32(hex.Substring(3, 2), 16);
+        var b = Convert.ToInt32(hex.Substring(5, 2), 16);
+        return 0.2126 * Channel(r) + 0.7152 * Channel(g) + 0.0722 * Channel(b);
+    }
+
+    private static string Darken(string hex)
+    {
+        var r = Convert.ToInt32(hex.Substring(1, 2), 16) * 35 / 100;
+        var g = Convert.ToInt32(hex.Substring(3, 2), 16) * 35 / 100;
+        var b = Convert.ToInt32(hex.Substring(5, 2), 16) * 35 / 100;
+        return $"#{r:X2}{g:X2}{b:X2}";
+    }
+
+    private static string Lighten(string hex)
+    {
+        var r = Math.Min(255, Convert.ToInt32(hex.Substring(1, 2), 16) + 90);
+        var g = Math.Min(255, Convert.ToInt32(hex.Substring(3, 2), 16) + 90);
+        var b = Math.Min(255, Convert.ToInt32(hex.Substring(5, 2), 16) + 90);
+        return $"#{r:X2}{g:X2}{b:X2}";
+    }
+
+    private static string ResolveColor(string textColorIndex, string[] palette)
+    {
+        if (TryHexColor(textColorIndex, out var hex))
+            return hex;
         if (int.TryParse(textColorIndex, out var index))
         {
             var paletteIndex = index >= 281 ? index - 281 : index;
@@ -137,6 +194,23 @@ public sealed class HighlightEngine
                 return "#" + BgrToRgb(palette[paletteIndex]);
         }
         return "#55ffff";
+    }
+
+    public static bool TryHexColor(string? value, out string hex)
+    {
+        hex = "";
+        if (string.IsNullOrWhiteSpace(value)) return false;
+        var text = value.Trim();
+        if (text.StartsWith('#')) text = text[1..];
+        if (text.Length != 6) return false;
+        for (var i = 0; i < text.Length; i++)
+        {
+            var c = text[i];
+            var digit = c is >= '0' and <= '9' or >= 'a' and <= 'f' or >= 'A' and <= 'F';
+            if (!digit) return false;
+        }
+        hex = "#" + text.ToUpperInvariant();
+        return true;
     }
 
     private static string BgrToRgb(string bgr)
@@ -160,17 +234,19 @@ public sealed class HighlightEngine
 
     private sealed class CompiledRule
     {
-        public CompiledRule(HighlightRule rule, string colorHex)
+        public CompiledRule(HighlightRule rule, string colorHex, string? backgroundHex)
         {
             Keyword = rule.Keyword;
             UseRegex = rule.UseRegex == "1";
             CaseSensitive = rule.CaseSens == "1";
             ColorHex = colorHex;
+            BackgroundHex = backgroundHex;
         }
 
         public string Keyword { get; }
         public bool UseRegex { get; }
         public bool CaseSensitive { get; }
         public string ColorHex { get; }
+        public string? BackgroundHex { get; }
     }
 }

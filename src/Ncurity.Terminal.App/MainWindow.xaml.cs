@@ -30,7 +30,6 @@ public partial class MainWindow : Window
     private SessionPaneView? _commandPane;
     private CoreWebView2Environment? _webEnv;
     private DateTime _lastShortcutUtc;
-    private readonly Dictionary<string, CancellationTokenSource> _highlightDebounce = [];
 
     public MainWindow()
     {
@@ -50,13 +49,19 @@ public partial class MainWindow : Window
 
     private void SettingsMenu_Click(object sender, RoutedEventArgs e)
     {
-        var settings = new SettingsWindow { Owner = this };
-        settings.ShowDialog();
+        var settings = new SettingsWindow(_store) { Owner = this };
+        var saved = settings.ShowDialog() == true;
         ApplyTitleBarTheme();
         SyncThemeMenuChecks();
         ApplyTerminalChrome();
         _ = ApplyTerminalThemeAsync();
-        StatusText.Text = "설정을 반영했습니다.";
+        if (saved && _store is not null)
+        {
+            HighlightProfileLoader.EnsureOriginals(_store);
+            ApplyHighlightProfile(LoadActiveHighlightProfile(_store));
+            _ = ApplyHighlightsAsync();
+        }
+        StatusText.Text = saved ? "설정을 반영했습니다." : "설정을 닫았습니다.";
     }
 
     private void AddSessionToolbar_Click(object sender, RoutedEventArgs e) => OpenSessionManager(startNewSession: true);
@@ -210,6 +215,11 @@ public partial class MainWindow : Window
         });
         var result = await ready.TerminalView.CoreWebView2.ExecuteScriptAsync($"window.ncuritySetTheme({payload})");
         WriteEvidence("theme-apply-result.txt", result);
+        foreach (var live in _liveSessions)
+        {
+            if (IsSessionVisible(live))
+                await ApplyHighlightsAsync(live);
+        }
     }
 
     private void StatusBarMenu_Click(object sender, RoutedEventArgs e)
@@ -768,7 +778,7 @@ public partial class MainWindow : Window
                         return Task.FromResult<IReadOnlyList<string>?>(Array.Empty<string>());
                     return Dispatcher.InvokeAsync(() => KeyboardInteractiveWindow.Ask(this, challenge)).Task;
                 },
-                AskPassword = () => Dispatcher.InvokeAsync(() => PromptPassword(session.Id)).Task
+                AskPassword = () => Dispatcher.InvokeAsync(() => PromptPassword(this, session.Id)).Task
             });
 
             if (trusted is null)
@@ -907,7 +917,7 @@ public partial class MainWindow : Window
                     if (IsSessionVisible(live))
                     {
                         await WriteTerminalAsync(live, chunk);
-                        ScheduleHighlights(live);
+                        await ApplyHighlightsAsync(live);
                     }
                 }
                 if (eof)
@@ -1237,33 +1247,17 @@ public partial class MainWindow : Window
         {
             if (pane is null || !string.Equals(pane.DisplayedSessionId, live.Id, StringComparison.Ordinal)) return;
             if (view.CoreWebView2 is null) return;
-            await view.CoreWebView2.ExecuteScriptAsync($"window.ncurityWrite({JsonSerializer.Serialize(b64)}, {pane.DisplayToken})");
+            var seqJson = await view.CoreWebView2.ExecuteScriptAsync($"window.ncurityWrite({JsonSerializer.Serialize(b64)}, {pane.DisplayToken})");
+            if (!int.TryParse(seqJson, out var seq) || seq <= 0) return;
+            var started = Environment.TickCount64;
+            while (Environment.TickCount64 - started < 2000)
+            {
+                if (view.CoreWebView2 is null) return;
+                var doneJson = await view.CoreWebView2.ExecuteScriptAsync("window.ncurityWriteDoneSeq()");
+                if (int.TryParse(doneJson, out var done) && done >= seq) return;
+                await Task.Delay(8);
+            }
         }).Task.Unwrap();
-    }
-
-    private void ScheduleHighlights(ILiveTerminalSession live)
-    {
-        if (_highlightDebounce.TryGetValue(live.Id, out var previous))
-        {
-            previous.Cancel();
-            previous.Dispose();
-        }
-        var cts = new CancellationTokenSource();
-        _highlightDebounce[live.Id] = cts;
-        _ = DebouncedHighlightsAsync(live, cts.Token);
-    }
-
-    private async Task DebouncedHighlightsAsync(ILiveTerminalSession live, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await Task.Delay(80, cancellationToken);
-            if (!cancellationToken.IsCancellationRequested)
-                await ApplyHighlightsAsync(live);
-        }
-        catch (OperationCanceledException)
-        {
-        }
     }
 
     private Task ApplyHighlightsAsync() =>
@@ -1271,8 +1265,10 @@ public partial class MainWindow : Window
 
     private async Task ApplyHighlightsAsync(ILiveTerminalSession live)
     {
-        var view = ViewFor(live);
+        var pane = AllPanes().FirstOrDefault(p => ReferenceEquals(p.ActiveSession, live));
+        var view = pane?.TerminalView ?? ViewFor(live);
         if (_highlightEngine is null || view?.CoreWebView2 is null || !IsViewReady(view)) return;
+        var palette = pane is null ? TerminalTheme.CurrentPalette() : PaletteForPane(pane);
         try
         {
             await Dispatcher.InvokeAsync(async () =>
@@ -1286,8 +1282,11 @@ public partial class MainWindow : Window
                     var spans = _highlightEngine.HighlightVisible(lines[line] ?? "");
                     foreach (var span in spans)
                     {
-                        mapped.Add(new { line, start = span.Start, length = span.Length, color = span.ColorHex });
-                        evidence.Add(span.Keyword + " " + span.ColorHex);
+                        var background = span.BackgroundHex;
+                        var against = background ?? palette.Background;
+                        var color = HighlightEngine.EnsureContrast(span.ColorHex, against);
+                        mapped.Add(new { line, start = span.Start, length = span.Length, color, background });
+                        evidence.Add(span.Keyword + " " + color);
                     }
                 }
                 var payload = JsonSerializer.Serialize(mapped);
@@ -1386,7 +1385,7 @@ public partial class MainWindow : Window
         return dialog.ShowDialog() == true ? result : null;
     }
 
-    private static string? PromptPassword(string? sessionId = null)
+    private static string? PromptPassword(Window owner, string? sessionId = null)
     {
         var dialog = new Window
         {
@@ -1394,17 +1393,23 @@ public partial class MainWindow : Window
             Width = 380,
             Height = 200,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Owner = owner,
             Background = (System.Windows.Media.Brush)Application.Current.FindResource("UiPanelBrush"),
             ResizeMode = ResizeMode.NoResize
         };
+        System.Windows.Automation.AutomationProperties.SetName(dialog, "비밀번호");
         var box = new System.Windows.Controls.PasswordBox { Margin = new Thickness(16, 16, 16, 8) };
+        PasswordTab.Enable(box);
+        System.Windows.Automation.AutomationProperties.SetName(box, "비밀번호");
         var save = new System.Windows.Controls.CheckBox
         {
             Content = "이 세션에 저장",
             Margin = new Thickness(16, 0, 16, 8),
             IsChecked = false
         };
+        System.Windows.Automation.AutomationProperties.SetName(save, "이 세션에 저장");
         var ok = new System.Windows.Controls.Button { Content = "확인", Width = 80, Margin = new Thickness(16, 0, 16, 16), IsDefault = true };
+        System.Windows.Automation.AutomationProperties.SetName(ok, "확인");
         string? result = null;
         ok.Click += (_, _) => { result = box.Password; dialog.DialogResult = true; };
         var panel = new System.Windows.Controls.DockPanel();
@@ -1414,6 +1419,7 @@ public partial class MainWindow : Window
         panel.Children.Add(save);
         panel.Children.Add(box);
         dialog.Content = panel;
+        dialog.Loaded += (_, _) => box.Focus();
         if (dialog.ShowDialog() != true) return null;
         if (save.IsChecked == true && !string.IsNullOrWhiteSpace(sessionId) && !string.IsNullOrEmpty(result) && !AppSettings.Current.PrivacyMode)
             CredentialVault.Save(sessionId, result);

@@ -56,24 +56,59 @@ public partial class HighlightProfileWindow : Window
 
     private void AddRule_Click(object sender, RoutedEventArgs e)
     {
-        _rules.Add(new EditableRule
-        {
-            Number = _rules.Count + 1,
-            Keyword = "",
-            Description = "",
-            Enable = "1",
-            UseRegex = "0",
-            CaseSens = "0",
-            TermBackColor = "0",
-            TextColorIndex = "0",
-            BackColorIndex = "0",
-            Bold = "0",
-            Italic = "0",
-            Underline = "0",
-            Strikeout = "0"
-        });
+        var dialog = new HighlightRuleWindow(null, _rules.Count + 1) { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.Rule is null) return;
+        _rules.Add(EditableRule.From(dialog.Rule));
         RuleGrid.ItemsSource = null;
         RuleGrid.ItemsSource = _rules;
+    }
+
+    private void EditRule_Click(object sender, RoutedEventArgs e)
+    {
+        if (RuleGrid.SelectedItem is not EditableRule rule) return;
+        var dialog = new HighlightRuleWindow(rule.ToRule(), rule.Number) { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.Rule is null) return;
+        var index = _rules.IndexOf(rule);
+        if (index < 0) return;
+        _rules[index] = EditableRule.From(dialog.Rule);
+        RuleGrid.ItemsSource = null;
+        RuleGrid.ItemsSource = _rules;
+        RuleGrid.SelectedIndex = index;
+    }
+
+    private void NewProfile_Click(object sender, RoutedEventArgs e)
+    {
+        var id = "user-" + Guid.NewGuid().ToString("N")[..8];
+        var profile = new HighlightProfile
+        {
+            Id = id,
+            Name = "사용자 하이라이트",
+            Kind = HighlightProfileKind.Improved,
+            SourceFileName = "",
+            SourceSha256 = "",
+            Version = "",
+            Count = "0",
+            Colors = "",
+            Rules = []
+        };
+        _store.SaveHighlightProfile(profile);
+        Reload(id);
+        SummaryText.Text = "새 하이라이트 프로필을 만들었습니다. 규칙을 추가한 뒤 저장하십시오.";
+    }
+
+    private void DeleteProfile_Click(object sender, RoutedEventArgs e)
+    {
+        if (ProfileList.SelectedItem is not ProfileItem item) return;
+        if (HighlightProfiles.IsProtected(item.Id) || item.Profile.Kind == HighlightProfileKind.Original)
+        {
+            SummaryText.Text = "미리 정의된 하이라이트와 사용자 지정 프로필은 삭제하지 않습니다.";
+            return;
+        }
+        _store.DeleteHighlightProfile(item.Id);
+        if (HighlightProfileLoader.LoadActiveId() == item.Id)
+            HighlightProfileLoader.SaveActiveId(HighlightProfiles.UserProfileId);
+        Reload(HighlightProfiles.UserProfileId);
+        SummaryText.Text = "하이라이트 프로필을 삭제했습니다.";
     }
 
     private void DeleteRule_Click(object sender, RoutedEventArgs e)
@@ -129,7 +164,11 @@ public partial class HighlightProfileWindow : Window
     private void Apply_Click(object sender, RoutedEventArgs e)
     {
         if (ProfileList.SelectedItem is not ProfileItem item) return;
-        AppliedProfile = item.Profile;
+        SaveRules_Click(sender, e);
+        if (ProfileList.SelectedItem is ProfileItem saved)
+            AppliedProfile = saved.Profile;
+        else
+            AppliedProfile = item.Profile;
         DialogResult = true;
     }
 

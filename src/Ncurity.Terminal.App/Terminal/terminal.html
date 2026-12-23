@@ -18,7 +18,6 @@
     .xterm-viewport::-webkit-scrollbar { width: 10px; background: #0E141B; }
     .xterm-viewport::-webkit-scrollbar-thumb { background: #2A343B; }
     .xterm-screen .xterm-decoration-container .xterm-decoration {
-      z-index: 12 !important;
       pointer-events: none;
     }
   </style>
@@ -116,14 +115,18 @@
       style.textContent = ".xterm .xterm-rows span.xterm-bold:not([class*='xterm-fg-']){color:" + color + " !important;}";
     }
     applyBoldForeground("#E8EEF4");
+    let writeSeq = 0;
+    let writeDoneSeq = 0;
     window.ncurityWrite = function (b64, token) {
-      if (token !== displayToken) return false;
+      if (token !== displayToken) return writeDoneSeq;
       const bin = atob(b64);
       const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      term.write(bytes);
-      return true;
+      const seq = ++writeSeq;
+      term.write(bytes, function () { writeDoneSeq = seq; });
+      return seq;
     };
+    window.ncurityWriteDoneSeq = function () { return writeDoneSeq; };
     window.ncurityBufferLines = function () {
       const buf = term.buffer.active;
       const lines = [];
@@ -141,14 +144,15 @@
       (spans || []).forEach(function (span) {
         const marker = term.registerMarker(span.line - cursorAbs);
         if (!marker) return;
-        const deco = term.registerDecoration({
+        const options = {
           marker: marker,
           x: span.start,
           width: span.length,
           foregroundColor: span.color,
-          backgroundColor: "#243140",
-          layer: "top"
-        });
+          layer: "bottom"
+        };
+        if (span.background) options.backgroundColor = span.background;
+        const deco = term.registerDecoration(options);
         if (deco) highlightDecorations.push(deco);
       });
       return highlightDecorations.length;

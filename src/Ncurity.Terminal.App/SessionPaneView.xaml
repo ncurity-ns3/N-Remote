@@ -27,8 +27,8 @@
           </Button>
           <Button Style="{StaticResource TabAddButton}"
                   Click="CloseAll_Click"
-                  ToolTip="모든 탭 닫기"
-                  AutomationProperties.Name="모든 탭 닫기"
+                  ToolTip="이 창 닫기"
+                  AutomationProperties.Name="이 창 닫기"
                   Margin="4,0,0,0">
             <Path Data="{StaticResource IconClose}" Style="{StaticResource TabBarStrokeIcon}" />
           </Button>

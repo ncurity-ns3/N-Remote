@@ -2,6 +2,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using Ncurity.Terminal;
+using Ncurity.Terminal.Storage;
 
 namespace Ncurity.Terminal.App;
 
@@ -10,26 +12,33 @@ public partial class SettingsWindow : Window
     private bool _ready;
     private bool _saved;
     private string? _capturingAction;
+    private readonly SqliteTerminalStore? _store;
     private readonly ChromeThemeMode _originalChrome;
     private readonly TerminalThemeMode _originalSession;
     private readonly CustomSessionTheme _originalCustom;
     private readonly string _originalLanguage;
     private readonly bool _originalPrivacy;
+    private readonly string _originalHighlightId;
+    private readonly List<HighlightRule> _userRules = [];
+    private bool _editingUserRules;
 
-    public SettingsWindow()
+    public SettingsWindow(SqliteTerminalStore? store = null)
     {
         InitializeComponent();
+        _store = store;
         _originalChrome = ThemeManager.Mode;
         _originalSession = TerminalTheme.Mode;
         _originalCustom = (AppSettings.Current.CustomSession ?? new CustomSessionTheme()).Clone();
         _originalLanguage = AppSettings.Current.Language;
         _originalPrivacy = AppSettings.Current.PrivacyMode;
+        _originalHighlightId = HighlightProfileLoader.LoadActiveId();
         SelectChromeTheme();
         RefreshChromeText();
         SelectTerminalTheme();
         LoadCustomTheme(_originalCustom);
         RefreshCustomPanel();
         RefreshTerminalPreview();
+        LoadHighlights();
         ReloadShortcuts();
         LanguageCombo.SelectedIndex = UiLang.English ? 1 : 0;
         PrivacyCheck.IsChecked = AppSettings.Current.PrivacyMode;
@@ -87,6 +96,7 @@ public partial class SettingsWindow : Window
         AppSettings.Save(settings);
         ThemeManager.SetMode(chrome);
         TerminalTheme.SetMode(session);
+        SaveHighlights();
         _saved = true;
         DialogResult = true;
     }
@@ -343,5 +353,152 @@ public partial class SettingsWindow : Window
     private void Privacy_Changed(object sender, RoutedEventArgs e)
     {
         if (!_ready) return;
+    }
+
+    private void LoadHighlights()
+    {
+        HighlightProfileCombo.Items.Clear();
+        if (_store is null)
+        {
+            HighlightSummaryText.Text = "하이라이트 저장소를 열 수 없습니다.";
+            SetHighlightButtons(false);
+            return;
+        }
+
+        HighlightProfileLoader.EnsureOriginals(_store);
+        foreach (var profile in _store.ListHighlightProfiles())
+            HighlightProfileCombo.Items.Add(new HighlightProfileChoice(profile.Id, profile.Name));
+
+        LoadUserRules();
+        var selected = HighlightProfileCombo.Items.OfType<HighlightProfileChoice>()
+            .FirstOrDefault(item => item.Id == _originalHighlightId)
+            ?? HighlightProfileCombo.Items.OfType<HighlightProfileChoice>().FirstOrDefault();
+        HighlightProfileCombo.SelectedItem = selected;
+        ShowHighlightSelection();
+    }
+
+    private void LoadUserRules()
+    {
+        _userRules.Clear();
+        if (_store is null) return;
+        if (_store.ListHighlightProfiles().Any(p => p.Id == HighlightProfiles.UserProfileId))
+            _userRules.AddRange(_store.LoadHighlightProfile(HighlightProfiles.UserProfileId).Rules);
+    }
+
+    private void HighlightProfileCombo_SelectionChanged(object sender, SelectionChangedEventArgs e) => ShowHighlightSelection();
+
+    private void ShowHighlightSelection()
+    {
+        if (_store is null || HighlightProfileCombo.SelectedItem is not HighlightProfileChoice choice)
+        {
+            HighlightRuleList.ItemsSource = null;
+            SetHighlightButtons(false);
+            return;
+        }
+
+        _editingUserRules = choice.Id == HighlightProfiles.UserProfileId;
+        if (_editingUserRules)
+        {
+            HighlightSummaryText.Text = "사용자 지정  규칙 " + _userRules.Count + "개";
+            HighlightRuleList.ItemsSource = _userRules.Select(HighlightRuleRow.From).ToList();
+            SetHighlightButtons(true);
+            return;
+        }
+
+        var profile = _store.LoadHighlightProfile(choice.Id);
+        HighlightSummaryText.Text = profile.Name + "  규칙 " + profile.Rules.Count + "개  미리 정의된 하이라이트";
+        HighlightRuleList.ItemsSource = profile.Rules.Select(HighlightRuleRow.From).ToList();
+        SetHighlightButtons(false);
+    }
+
+    private void SetHighlightButtons(bool enabled)
+    {
+        AddHighlightRuleButton.IsEnabled = enabled;
+        EditHighlightRuleButton.IsEnabled = enabled;
+        DeleteHighlightRuleButton.IsEnabled = enabled;
+    }
+
+    private void AddHighlightRule_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_editingUserRules) return;
+        var dialog = new HighlightRuleWindow(null, _userRules.Count + 1) { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.Rule is null) return;
+        _userRules.Add(dialog.Rule);
+        ShowHighlightSelection();
+    }
+
+    private void EditHighlightRule_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_editingUserRules) return;
+        if (HighlightRuleList.SelectedItem is not HighlightRuleRow row) return;
+        var current = _userRules.FirstOrDefault(rule => rule.Number == row.Number);
+        if (current is null) return;
+        var dialog = new HighlightRuleWindow(current, current.Number) { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.Rule is null) return;
+        var index = _userRules.FindIndex(rule => rule.Number == current.Number);
+        if (index >= 0) _userRules[index] = dialog.Rule;
+        ShowHighlightSelection();
+    }
+
+    private void DeleteHighlightRule_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_editingUserRules) return;
+        if (HighlightRuleList.SelectedItem is not HighlightRuleRow row) return;
+        _userRules.RemoveAll(rule => rule.Number == row.Number);
+        for (var i = 0; i < _userRules.Count; i++)
+        {
+            var rule = _userRules[i];
+            _userRules[i] = new HighlightRule
+            {
+                Number = i + 1,
+                Keyword = rule.Keyword,
+                Description = rule.Description,
+                Enable = rule.Enable,
+                UseRegex = rule.UseRegex,
+                CaseSens = rule.CaseSens,
+                TermBackColor = rule.TermBackColor,
+                TextColorIndex = rule.TextColorIndex,
+                BackColorIndex = rule.BackColorIndex,
+                Bold = rule.Bold,
+                Italic = rule.Italic,
+                Underline = rule.Underline,
+                Strikeout = rule.Strikeout
+            };
+        }
+        ShowHighlightSelection();
+    }
+
+    private void SaveHighlights()
+    {
+        if (_store is null) return;
+        HighlightProfileLoader.EnsureOriginals(_store);
+        _store.SaveHighlightProfile(HighlightProfiles.UserCustom(_userRules));
+        if (HighlightProfileCombo.SelectedItem is HighlightProfileChoice choice)
+            HighlightProfileLoader.SaveActiveId(choice.Id);
+    }
+
+    private sealed record HighlightProfileChoice(string Id, string Name)
+    {
+        public override string ToString() => Name;
+    }
+
+    private sealed class HighlightRuleRow
+    {
+        public int Number { get; init; }
+        public string Title { get; init; } = "";
+        public override string ToString() => Title;
+
+        public static HighlightRuleRow From(HighlightRule rule)
+        {
+            var color = HighlightEngine.ResolveColor(rule.TextColorIndex, "");
+            var flags = (rule.Enable == "1" ? "사용" : "끔") +
+                        (rule.UseRegex == "1" ? "  정규식" : "") +
+                        (rule.CaseSens == "1" ? "  대소문자" : "");
+            return new HighlightRuleRow
+            {
+                Number = rule.Number,
+                Title = rule.Number + "  " + rule.Keyword + "  " + color + "  " + flags
+            };
+        }
     }
 }

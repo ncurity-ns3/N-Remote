@@ -14,6 +14,7 @@ var dbPath = Path.Combine(work, "terminal.db");
 try
 {
     TestEjesImport(log, ejesPath, dbPath);
+    TestUserHighlight(log, Path.Combine(work, "user-highlight.db"));
     TestSessionStore(log, dbPath);
     TestFolderDelete(log, Path.Combine(work, "folder-delete.db"));
     TestNoAutoConnect(log, dbPath);
@@ -77,6 +78,42 @@ static void TestEjesImport(CheckLog log, string ejesPath, string dbPath)
         loaded.Rules.Where((rule, i) => rule.Keyword != profile.Rules[i].Keyword || rule.Description != profile.Rules[i].Description).Any();
     log.Expect("ejes-sqlite-roundtrip", !storedMismatch && loaded.Kind == HighlightProfileKind.Original,
         $"stored={loaded.Rules.Count} sha={loaded.SourceSha256}");
+    var ejesSpans = new HighlightEngine(loaded).HighlightVisible("enable 10.0.0.1");
+    log.Expect("ejes-no-forced-background", ejesSpans.Count > 0 && ejesSpans.All(span => span.BackgroundHex is null),
+        "spans=" + ejesSpans.Count);
+}
+
+static void TestUserHighlight(CheckLog log, string dbPath)
+{
+    using var store = new SqliteTerminalStore(dbPath);
+    var rule = new HighlightRule
+    {
+        Number = 1,
+        Keyword = "USERHIT",
+        Description = "user",
+        Enable = "1",
+        UseRegex = "0",
+        CaseSens = "0",
+        TermBackColor = "1",
+        TextColorIndex = "#12AB34",
+        BackColorIndex = "0",
+        Bold = "0",
+        Italic = "0",
+        Underline = "0",
+        Strikeout = "0"
+    };
+    store.SaveHighlightProfile(HighlightProfiles.UserCustom([rule]));
+    var loaded = store.LoadHighlightProfile(HighlightProfiles.UserProfileId);
+    log.Expect("user-highlight-roundtrip", loaded.Rules.Count == 1 && loaded.Rules[0].Keyword == "USERHIT" && loaded.Rules[0].TextColorIndex == "#12AB34",
+        loaded.Rules.Count + " " + (loaded.Rules.Count == 0 ? "" : loaded.Rules[0].Keyword));
+    var spans = new HighlightEngine(loaded).HighlightVisible("aa USERHIT bb");
+    log.Expect("user-highlight-hex-color", spans.Count == 1 && spans[0].Keyword == "USERHIT" && spans[0].ColorHex == "#12AB34" && spans[0].BackgroundHex is null,
+        spans.Count == 0 ? "none" : spans[0].ColorHex);
+    var lightWhite = HighlightEngine.EnsureContrast("#FFFFFF", "#F7F9FA");
+    log.Expect("highlight-light-contrast", lightWhite != "#FFFFFF" && HighlightEngine.EnsureContrast("#1B2830", "#F7F9FA") == "#1B2830", lightWhite);
+    store.SaveHighlightProfile(HighlightProfiles.UserCustom());
+    store.DeleteHighlightProfile("user-temp");
+    log.Expect("user-highlight-cleared", store.LoadHighlightProfile(HighlightProfiles.UserProfileId).Rules.Count == 0, "cleared");
 }
 
 static void TestSessionStore(CheckLog log, string dbPath)

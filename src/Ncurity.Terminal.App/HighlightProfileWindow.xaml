@@ -10,8 +10,11 @@
   <DockPanel Margin="16">
     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
       <Button Content="원본 다시 가져오기" Click="Reimport_Click" AutomationProperties.Name="하이라이트 원본 다시 가져오기" />
+      <Button Content="새 프로필" Click="NewProfile_Click" AutomationProperties.Name="하이라이트 새 프로필" />
+      <Button Content="프로필 삭제" Click="DeleteProfile_Click" AutomationProperties.Name="하이라이트 프로필 삭제" />
       <Button Content="개선 프로필 만들기" Click="Improve_Click" AutomationProperties.Name="하이라이트 개선 프로필" />
       <Button Content="규칙 추가" Click="AddRule_Click" AutomationProperties.Name="하이라이트 규칙 추가" />
+      <Button Content="규칙 편집" Click="EditRule_Click" AutomationProperties.Name="하이라이트 규칙 편집" />
       <Button Content="규칙 삭제" Click="DeleteRule_Click" AutomationProperties.Name="하이라이트 규칙 삭제" />
       <Button Content="규칙 저장" Click="SaveRules_Click" AutomationProperties.Name="하이라이트 규칙 저장" />
       <Button Content="끄기" Click="Off_Click" AutomationProperties.Name="하이라이트 끄기" />
@@ -55,6 +58,7 @@
             <DataGridTextColumn Header="사용" Binding="{Binding Enable}" Width="60" />
             <DataGridTextColumn Header="정규식" Binding="{Binding UseRegex}" Width="70" />
             <DataGridTextColumn Header="대소문자" Binding="{Binding CaseSens}" Width="70" />
+            <DataGridTextColumn Header="색" Binding="{Binding TextColorIndex}" Width="90" />
           </DataGrid.Columns>
         </DataGrid>
       </Grid>

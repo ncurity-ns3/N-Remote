@@ -4,6 +4,9 @@ namespace Ncurity.Terminal;
 
 public static class HighlightProfiles
 {
+    public const string UserProfileId = "user-custom";
+    public const string UserProfileName = "사용자 지정";
+
     public static HighlightProfile Off() => new()
     {
         Id = "highlight-off",
@@ -16,6 +19,26 @@ public static class HighlightProfiles
         Colors = "",
         Rules = []
     };
+
+    public static HighlightProfile UserCustom(IReadOnlyList<HighlightRule>? rules = null)
+    {
+        var list = rules ?? [];
+        return new HighlightProfile
+        {
+            Id = UserProfileId,
+            Name = UserProfileName,
+            Kind = HighlightProfileKind.Improved,
+            SourceFileName = "",
+            SourceSha256 = "",
+            Version = "",
+            Count = list.Count.ToString(),
+            Colors = "",
+            Rules = list
+        };
+    }
+
+    public static bool IsProtected(string profileId) =>
+        profileId is "ejes-original" or "sample-original" or "highlight-off" or UserProfileId;
 
     public static HighlightProfile CreateImproved(HighlightProfile original, string profileId, string profileName)
     {
