@@ -207,6 +207,7 @@
                     PreviewMouseLeftButtonDown="SessionTree_PreviewMouseLeftButtonDown"
                     PreviewMouseMove="SessionTree_PreviewMouseMove"
                     DragOver="SessionTree_DragOver"
+                    DragLeave="SessionTree_DragLeave"
                     Drop="SessionTree_Drop">
             <TreeView.ContextMenu>
               <ContextMenu Opened="SessionTreeMenu_Opened">

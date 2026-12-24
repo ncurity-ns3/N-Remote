@@ -27,17 +27,36 @@ public partial class MainWindow
 
         var node = _treeDragNode;
         _treeDragNode = null;
-        DragDrop.DoDragDrop(SessionTree, node, DragDropEffects.Move);
+        try
+        {
+            DragDrop.DoDragDrop(SessionTree, node, DragDropEffects.Move);
+        }
+        finally
+        {
+            ClearDropIndicators();
+        }
     }
 
     private void SessionTree_DragOver(object sender, DragEventArgs e)
     {
-        e.Effects = DropTarget(e) is null ? DragDropEffects.None : DragDropEffects.Move;
+        var source = DragNode(e);
+        var target = DropTarget(e);
+        ShowDropIndicators(source, target);
+        e.Effects = target is null ? DragDropEffects.None : DragDropEffects.Move;
         e.Handled = true;
+    }
+
+    private void SessionTree_DragLeave(object sender, DragEventArgs e)
+    {
+        var position = e.GetPosition(SessionTree);
+        if (position.X < 0 || position.Y < 0 ||
+            position.X > SessionTree.ActualWidth || position.Y > SessionTree.ActualHeight)
+            ClearDropIndicators();
     }
 
     private void SessionTree_Drop(object sender, DragEventArgs e)
     {
+        ClearDropIndicators();
         if (_store is null) return;
         var source = DragNode(e);
         var target = DropTarget(e);
@@ -104,6 +123,38 @@ public partial class MainWindow
         catch (Exception ex)
         {
             StatusText.Text = "폴더 순서를 바꾸지 못했습니다: " + ex.Message;
+        }
+    }
+
+    private void ShowDropIndicators(SessionTreeNode? source, SessionTreeNode? target)
+    {
+        ClearDropIndicators();
+        if (source is null || target is null) return;
+
+        target.IsDropTarget = true;
+        if (!source.IsFolder) return;
+
+        var folders = SessionTree.Items.OfType<SessionTreeNode>().Where(item => item.IsFolder).ToList();
+        var from = folders.FindIndex(item => string.Equals(item.Title, source.Title, StringComparison.CurrentCulture));
+        var to = folders.FindIndex(item => string.Equals(item.Title, target.Title, StringComparison.CurrentCulture));
+        if (from < 0 || to < 0 || from == to) return;
+        if (from < to) target.ShowInsertAfter = true;
+        else target.ShowInsertBefore = true;
+    }
+
+    private void ClearDropIndicators()
+    {
+        foreach (var folder in SessionTree.Items.OfType<SessionTreeNode>())
+        {
+            folder.IsDropTarget = false;
+            folder.ShowInsertBefore = false;
+            folder.ShowInsertAfter = false;
+            foreach (var child in folder.Children)
+            {
+                child.IsDropTarget = false;
+                child.ShowInsertBefore = false;
+                child.ShowInsertAfter = false;
+            }
         }
     }
 
