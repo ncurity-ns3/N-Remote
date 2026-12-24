@@ -810,16 +810,28 @@ public partial class MainWindow : Window
                 Passphrase = savedPassphrase,
                 TrustedFingerprintSha256 = trusted,
                 AcceptUnknownHostKey = trusted is null,
-                AskKeyboardInteractive = challenge =>
+                AskKeyboardInteractive = async challenge =>
                 {
                     if (challenge.Fields.Count == 0 &&
                         string.IsNullOrWhiteSpace(challenge.Instruction) &&
                         string.IsNullOrWhiteSpace(challenge.Name))
-                        return Task.FromResult<IReadOnlyList<string>?>(Array.Empty<string>());
-                    return Dispatcher.InvokeAsync(() => KeyboardInteractiveWindow.Ask(this, challenge)).Task;
+                        return Array.Empty<string>();
+                    var answers = await Dispatcher.InvokeAsync(() => KeyboardInteractiveWindow.Ask(this, challenge)).Task;
+                    if (answers is null) throw new SshAuthenticationCanceledException();
+                    return answers;
                 },
-                AskPassword = () => Dispatcher.InvokeAsync(() => PromptPassword(this, session.Id)).Task,
-                AskPassphrase = () => Dispatcher.InvokeAsync(() => PromptPassword(this, session.Id + ":key", "키 암호")).Task
+                AskPassword = async () =>
+                {
+                    var entered = await Dispatcher.InvokeAsync(() => PromptPassword(this, session.Id)).Task;
+                    if (entered is null) throw new SshAuthenticationCanceledException();
+                    return entered;
+                },
+                AskPassphrase = async () =>
+                {
+                    var entered = await Dispatcher.InvokeAsync(() => PromptPassword(this, session.Id + ":key", "키 암호")).Task;
+                    if (entered is null) throw new SshAuthenticationCanceledException();
+                    return entered;
+                }
             });
 
             if (trusted is null)
@@ -851,6 +863,11 @@ public partial class MainWindow : Window
             _ = WatchRemoteCloseAsync(live);
             if (session.Protocol == SessionProtocol.Sftp || openSftp) await OpenSftpForActiveAsync();
             else await FocusTerminalAsync();
+        }
+        catch (Exception ex) when (IsAuthenticationCanceled(ex))
+        {
+            StatusText.Text = "연결을 취소했습니다.";
+            WriteEvidence("connect-error.txt", "canceled");
         }
         catch (Exception ex)
         {
@@ -1617,6 +1634,15 @@ public partial class MainWindow : Window
         if (save.IsChecked == true && !string.IsNullOrWhiteSpace(sessionId) && !string.IsNullOrEmpty(result) && !AppSettings.Current.PrivacyMode)
             CredentialVault.Save(sessionId, result);
         return result;
+    }
+
+    private static bool IsAuthenticationCanceled(Exception ex)
+    {
+        for (var current = ex; current is not null; current = current.InnerException)
+        {
+            if (current is SshAuthenticationCanceledException) return true;
+        }
+        return false;
     }
 
     private static void WriteEvidence(string fileName, string content)

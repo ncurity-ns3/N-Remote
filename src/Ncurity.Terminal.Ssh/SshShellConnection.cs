@@ -78,6 +78,8 @@ public sealed class SshShellConnection : IAsyncDisposable
         {
             client.Dispose();
             if (hostFailure is not null) throw hostFailure;
+            if (ex is SshAuthenticationCanceledException) throw;
+            if (ex.InnerException is SshAuthenticationCanceledException canceled) throw canceled;
             throw new InvalidOperationException("SSH connection failed.", ex);
         }
 
