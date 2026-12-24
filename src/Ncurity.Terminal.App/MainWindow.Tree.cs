@@ -42,7 +42,7 @@ public partial class MainWindow
         var source = DragNode(e);
         var hover = NodeFromPoint(e) ?? NodeFromSource(e.OriginalSource as DependencyObject);
         var target = DropTarget(e);
-        ShowDropIndicators(e, source, hover, target);
+        ShowDropIndicators(e, source, hover, IndicatorTarget(source, hover) ?? target);
         e.Effects = target is null ? DragDropEffects.None : DragDropEffects.Move;
         e.Handled = true;
     }
@@ -203,6 +203,22 @@ public partial class MainWindow
         }
 
         return null;
+    }
+
+    private SessionTreeNode? IndicatorTarget(SessionTreeNode? source, SessionTreeNode? hover)
+    {
+        if (source is null || hover is null) return null;
+        if (source.IsFolder)
+        {
+            var folder = hover.IsFolder ? hover : FolderNodeFor(hover);
+            return folder is { IsFolder: true } && !string.Equals(folder.Title, source.Title, StringComparison.CurrentCulture)
+                ? folder
+                : null;
+        }
+
+        if (source.Session is null) return null;
+        var destination = hover.IsFolder ? hover : FolderNodeFor(hover);
+        return destination is { IsFolder: true } ? destination : null;
     }
 
     private SessionTreeNode? DropTarget(DragEventArgs e)
