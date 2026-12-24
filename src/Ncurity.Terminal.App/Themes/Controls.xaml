@@ -203,6 +203,13 @@
                                     Margin="4,0,0,0" />
                 </Grid>
               </Border>
+              <Border x:Name="InsertInto"
+                      Height="3"
+                      Margin="18,1,2,1"
+                      CornerRadius="1.5"
+                      Background="{DynamicResource UiAccentFillBrush}"
+                      Visibility="Collapsed"
+                      IsHitTestVisible="False" />
               <ItemsPresenter x:Name="ItemsHost" Margin="14,0,0,0" />
             </StackPanel>
             <Border x:Name="InsertAfter"
@@ -238,6 +245,9 @@
             </DataTrigger>
             <DataTrigger Binding="{Binding ShowInsertAfter}" Value="True">
               <Setter TargetName="InsertAfter" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding ShowInsertInto}" Value="True">
+              <Setter TargetName="InsertInto" Property="Visibility" Value="Visible" />
             </DataTrigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>

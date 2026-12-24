@@ -10,6 +10,7 @@ public sealed class SessionTreeNode : INotifyPropertyChanged
     private bool _isDropTarget;
     private bool _showInsertBefore;
     private bool _showInsertAfter;
+    private bool _showInsertInto;
 
     public required string Title { get; init; }
     public bool IsFolder { get; init; }
@@ -33,6 +34,12 @@ public sealed class SessionTreeNode : INotifyPropertyChanged
     {
         get => _showInsertAfter;
         set => SetField(ref _showInsertAfter, value);
+    }
+
+    public bool ShowInsertInto
+    {
+        get => _showInsertInto;
+        set => SetField(ref _showInsertInto, value);
     }
 
     public string Detail => Session is null

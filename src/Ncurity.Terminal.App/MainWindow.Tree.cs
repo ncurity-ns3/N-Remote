@@ -40,8 +40,9 @@ public partial class MainWindow
     private void SessionTree_DragOver(object sender, DragEventArgs e)
     {
         var source = DragNode(e);
+        var hover = NodeFromPoint(e) ?? NodeFromSource(e.OriginalSource as DependencyObject);
         var target = DropTarget(e);
-        ShowDropIndicators(source, target);
+        ShowDropIndicators(e, source, hover, target);
         e.Effects = target is null ? DragDropEffects.None : DragDropEffects.Move;
         e.Handled = true;
     }
@@ -126,20 +127,48 @@ public partial class MainWindow
         }
     }
 
-    private void ShowDropIndicators(SessionTreeNode? source, SessionTreeNode? target)
+    private void ShowDropIndicators(DragEventArgs e, SessionTreeNode? source, SessionTreeNode? hover, SessionTreeNode? target)
     {
         ClearDropIndicators();
         if (source is null || target is null) return;
 
         target.IsDropTarget = true;
-        if (!source.IsFolder) return;
+        if (source.IsFolder)
+        {
+            var folders = SessionTree.Items.OfType<SessionTreeNode>().Where(item => item.IsFolder).ToList();
+            var from = folders.FindIndex(item => string.Equals(item.Title, source.Title, StringComparison.CurrentCulture));
+            var to = folders.FindIndex(item => string.Equals(item.Title, target.Title, StringComparison.CurrentCulture));
+            if (from < 0 || to < 0 || from == to) return;
+            if (from < to) target.ShowInsertAfter = true;
+            else target.ShowInsertBefore = true;
+            return;
+        }
 
-        var folders = SessionTree.Items.OfType<SessionTreeNode>().Where(item => item.IsFolder).ToList();
-        var from = folders.FindIndex(item => string.Equals(item.Title, source.Title, StringComparison.CurrentCulture));
-        var to = folders.FindIndex(item => string.Equals(item.Title, target.Title, StringComparison.CurrentCulture));
-        if (from < 0 || to < 0 || from == to) return;
-        if (from < to) target.ShowInsertAfter = true;
-        else target.ShowInsertBefore = true;
+        if (hover is null || hover.IsFolder)
+        {
+            target.ShowInsertInto = true;
+            return;
+        }
+
+        var item = ContainerFromNode(hover);
+        if (item is null)
+        {
+            target.ShowInsertInto = true;
+            return;
+        }
+
+        var position = e.GetPosition(item);
+        var children = target.Children;
+        var index = children.IndexOf(hover);
+        if (position.Y < item.ActualHeight / 2)
+        {
+            if (index <= 0) target.ShowInsertInto = true;
+            else hover.ShowInsertBefore = true;
+        }
+        else
+        {
+            hover.ShowInsertAfter = true;
+        }
     }
 
     private void ClearDropIndicators()
@@ -149,13 +178,31 @@ public partial class MainWindow
             folder.IsDropTarget = false;
             folder.ShowInsertBefore = false;
             folder.ShowInsertAfter = false;
+            folder.ShowInsertInto = false;
             foreach (var child in folder.Children)
             {
                 child.IsDropTarget = false;
                 child.ShowInsertBefore = false;
                 child.ShowInsertAfter = false;
+                child.ShowInsertInto = false;
             }
         }
+    }
+
+    private TreeViewItem? ContainerFromNode(SessionTreeNode node)
+    {
+        if (node.IsFolder)
+            return SessionTree.ItemContainerGenerator.ContainerFromItem(node) as TreeViewItem;
+
+        foreach (var folder in SessionTree.Items.OfType<SessionTreeNode>())
+        {
+            var folderItem = SessionTree.ItemContainerGenerator.ContainerFromItem(folder) as TreeViewItem;
+            if (folderItem is null) continue;
+            if (folderItem.ItemContainerGenerator.ContainerFromItem(node) is TreeViewItem child)
+                return child;
+        }
+
+        return null;
     }
 
     private SessionTreeNode? DropTarget(DragEventArgs e)
